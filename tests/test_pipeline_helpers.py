@@ -73,3 +73,12 @@ def test_rate_limiter(monkeypatch):
             limiter.check("ip-c")
     finally:
         config.get_settings.cache_clear()
+
+
+def test_routing_names_drop_generic_headings():
+    from rag_demo.tag import DocumentMetadata, routing_names
+
+    meta = DocumentMetadata.model_construct(
+        company_name="Annual Report", aliases=["MongoDB", "NYSE American"]
+    )
+    assert routing_names("MongoDB, Inc.", meta) == ["MongoDB, Inc.", "MongoDB"]

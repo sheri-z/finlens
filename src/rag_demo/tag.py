@@ -100,8 +100,14 @@ def strip_legal_suffix(name: str) -> str:
     return " ".join(words).rstrip(",")
 
 
+# The LLM sometimes returns a heading instead of a name (MongoDB's report came back as
+# "Annual Report"). Routing on such a phrase would send every question to that report.
+GENERIC_NAMES = {"annual report", "annual report and accounts", "nyse american", "nasdaq", "nyse"}
+
+
 def routing_names(organizer_name: str, meta: DocumentMetadata) -> list[str]:
     names = [organizer_name, meta.company_name, *meta.aliases]
+    names = [n for n in names if n == organizer_name or normalize(n) not in GENERIC_NAMES]
     names += [strip_legal_suffix(n) for n in names]  # people often drop "Inc." or "Corp."
     seen, result = set(), []
     for n in names:
