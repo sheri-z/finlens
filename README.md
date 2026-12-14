@@ -34,7 +34,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 2 | Present the PDF parsing method and chunking | Implemented (Docling, 300/50 recursive Markdown chunks, parent pages), see the Parsing, Cleaning and Ingestion sections. A comparison write-up is still to do |
 | 3 | Strict prompt with citations | Partly: pages are cited and cited pages that were not retrieved are dropped. Checking verbatim quotes against the page is still to do |
 | 4 | Structured output (Pydantic) | Done |
-| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). On the 8 questions with gold pages, Hit@10 and pool recall are the same (0.875) and MRR before reranking drops (0.57 to 0.30), so it is not enabled. To re-measure on the 100-report set |
+| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). Measured on the 92 questions (41 with gold pages), same settings otherwise: Hit@10 0.81 to 0.73, MRR 0.69 to 0.62, total score 116.28 to 112.88. It did not help here, so it stays off |
 | 6 | Evaluation | Partly, see below |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
@@ -67,6 +67,8 @@ Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions 
 | `evaluation.py`, fully correct | 47 of 92 answered | n/a |
 
 Retrieval (41 questions with gold pages): Hit@1 0.58, Hit@10 0.81, MRR 0.69. Of the wrong answers, 7 come from retrieval and 11 from generation.
+
+Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 
 Per request (4 requests at a time): latency p50 11.3 s, p95 14.6 s; tokens mean 40,079, p95 58,732; cost $0.64 for the 92 questions.
 
