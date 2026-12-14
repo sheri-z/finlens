@@ -53,3 +53,31 @@ def test_error_source():
     assert error_source({"value": 0.0}, {"hit@10": 0.0}) == "retrieval"
     assert error_source({"value": 0.0}, {"hit@10": 1.0}) == "generation"
     assert error_source({"value": 0.0}, None) == "generation"  # gold N/A answered wrongly
+
+
+def test_percentile_interpolates():
+    from rag_demo.evaluate import percentile
+
+    assert percentile([1, 2, 3, 4], 50) == 2.5
+    assert percentile([5], 95) == 5
+    assert percentile([1, 2, 3, 4, 5], 100) == 5
+
+
+def test_usage_totals_summarises_requests():
+    from rag_demo.evaluate import usage_totals
+
+    def usage(seconds, tokens, cost):
+        return {
+            "usage": {
+                "latency_seconds": {"total": seconds},
+                "total_tokens": tokens,
+                "cost_usd": cost,
+            }
+        }
+
+    t = usage_totals([usage(10, 100, 0.01), usage(20, 300, 0.03)])
+    assert t["latency_seconds"]["p50"] == 15
+    assert t["total_tokens"]["sum"] == 400
+    assert t["cost_usd"] == 0.04
+    assert usage_totals([usage(1, 1, None)])["cost_usd"] is None
+    assert usage_totals([{}]) is None

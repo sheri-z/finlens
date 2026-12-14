@@ -40,6 +40,7 @@ from rag_demo import retrieve
 from rag_demo.answer import answer
 from rag_demo.config import get_settings
 from rag_demo.paths import DATA_DIR, RUNS_DIR
+from rag_demo.telemetry import start_request
 
 WORKERS = 4
 
@@ -125,11 +126,56 @@ def ilya_scores(questions: list[dict]) -> list[dict]:
     return results
 
 
+def answer_tracked(question: dict):
+    """Answer one question and return it with its token usage and latency."""
+    tracker = start_request()
+    start = time.perf_counter()
+    result = answer(question["text"], question["kind"])
+    usage = tracker.summary()
+    usage["latency_seconds"]["total"] = round(time.perf_counter() - start, 3)
+    return result, usage
+
+
+def percentile(values: list[float], q: float) -> float:
+    """Linear-interpolated percentile (q in 0..100)."""
+    ordered = sorted(values)
+    pos = (len(ordered) - 1) * q / 100
+    low = int(pos)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+
+
+def usage_totals(results: list[dict]) -> dict | None:
+    """Per-request latency and token statistics. Latency is measured with WORKERS requests
+    running at the same time, so it is higher than for a single request."""
+    usages = [r["usage"] for r in results if r.get("usage")]
+    if not usages:
+        return None
+    latency = [u["latency_seconds"]["total"] for u in usages]
+    tokens = [u["total_tokens"] for u in usages]
+    costs = [u["cost_usd"] for u in usages]
+    return {
+        "requests": len(usages),
+        "latency_seconds": {
+            "mean": round(sum(latency) / len(latency), 2),
+            "p50": round(percentile(latency, 50), 2),
+            "p95": round(percentile(latency, 95), 2),
+        },
+        "total_tokens": {
+            "mean": round(sum(tokens) / len(tokens)),
+            "p50": round(percentile(tokens, 50)),
+            "p95": round(percentile(tokens, 95)),
+            "sum": sum(tokens),
+        },
+        "cost_usd": None if None in costs else round(sum(costs), 4),
+    }
+
+
 def run(questions: list[dict]) -> list[dict]:
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        answers = list(pool.map(lambda q: answer(q["text"], q["kind"]), questions))
+        tracked = list(pool.map(answer_tracked, questions))
     results = []
-    for q, a in zip(questions, answers):
+    for q, (a, usage) in zip(questions, tracked):
         cited = [f"{r['sha1']}:{r['page']}" for r in a.references]
         score = score_answer(q, a.value, cited)
         retrieval = retrieval_score(q, a.retrieved_pages)
@@ -140,6 +186,7 @@ def run(questions: list[dict]) -> list[dict]:
                 "score": score,
                 "retrieval": retrieval,
                 "error": error_source(score, retrieval),
+                "usage": usage,
             }
         )
     return results
@@ -221,6 +268,13 @@ def print_report(questions: list[dict], ours: list[dict], ilya: list[dict]) -> N
     if "errors" in t:
         e = t["errors"]
         print(f"ours wrong answers: {e['retrieval']} retrieval, {e['generation']} generation")
+    u = usage_totals(ours)
+    if u:
+        lat, tok = u["latency_seconds"], u["total_tokens"]
+        print(
+            f"ours per request: latency p50 {lat['p50']}s  p95 {lat['p95']}s  "
+            f"tokens mean {tok['mean']}  p95 {tok['p95']}  cost ${u['cost_usd']}"
+        )
 
 
 def save_run(name: str, questions: list[dict], ours: list[dict], ilya: list[dict], elapsed: float):
@@ -231,6 +285,7 @@ def save_run(name: str, questions: list[dict], ours: list[dict], ilya: list[dict
         "seconds": round(elapsed),
         "totals": totals(ours),
         "ilya_totals": totals(ilya),
+        "usage_totals": usage_totals(ours),
         "answers": [
             {"question": q["text"], "kind": q["kind"], "gold": q["gold_answers"], **o}
             for q, o in zip(questions, ours)

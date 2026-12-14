@@ -36,7 +36,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 4 | Structured output (Pydantic) | Done |
 | 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). On the 8 questions with gold pages, Hit@10 and pool recall are the same (0.875) and MRR before reranking drops (0.57 to 0.30), so it is not enabled. Re-measure on the 100-report set |
 | 6 | Evaluation | Partly, see below |
-| 7 | Logging | To do (structured logs with request id, stage latency, tokens) |
+| 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
 | 9 | How to update information | To do (add or replace one report without rebuilding the rest) |
 
@@ -46,8 +46,8 @@ Evaluation, in detail:
 |---|---|
 | RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness |
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); the 100-report build is running |
-| Inference latency | To do (per stage, p50 and p95) |
-| Token consumption per request | To do |
+| Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
+| Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
 | Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. The 92-question run waits for the 100-report knowledge base |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
