@@ -34,7 +34,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 2 | Present the PDF parsing method and chunking | Implemented (Docling, 300/50 recursive Markdown chunks, parent pages), see the Parsing, Cleaning and Ingestion sections. A comparison write-up is still to do |
 | 3 | Strict prompt with citations | Partly: pages are cited and cited pages that were not retrieved are dropped. Checking verbatim quotes against the page is still to do |
 | 4 | Structured output (Pydantic) | Done |
-| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). On the 8 questions with gold pages, Hit@10 and pool recall are the same (0.875) and MRR before reranking drops (0.57 to 0.30), so it is not enabled. Re-measure on the 100-report set |
+| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). On the 8 questions with gold pages, Hit@10 and pool recall are the same (0.875) and MRR before reranking drops (0.57 to 0.30), so it is not enabled. To re-measure on the 100-report set |
 | 6 | Evaluation | Partly, see below |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
@@ -45,16 +45,34 @@ Evaluation, in detail:
 | Item | Status |
 |---|---|
 | RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness |
-| Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); the 100-report build is running |
+| Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
-| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. The 92-question run waits for the 100-report knowledge base |
+| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. On the 100-report knowledge base (92 questions answered): 47 fully correct, 80 values match, 48 page sets match |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
 100 answers and page lists are identical to the competition winner's submission, so it is a system output,
 not a human-checked answer key. Against the organizers' manually proofread answers it scores G 82/100,
 R 83.8/100, total 123.73/150. Scoring a system against it measures similarity to that submission, so results
 are also reported against the organizers' answers.
+
+### Results on the 100-report knowledge base
+Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions (the 8 multi-company ones are not answered yet).
+
+| Measure | Ours | Ilya's submission |
+|---|---|---|
+| G (answers) | 74.0 / 92 | 74.83 / 92 |
+| R (references) | 84.55 / 92 | 83.8 / 92 |
+| Total (organizers' rules) | 116.28 / 138 | 116.73 / 138 |
+| `evaluation.py`, fully correct | 47 of 92 answered | n/a |
+
+Retrieval (41 questions with gold pages): Hit@1 0.58, Hit@10 0.81, MRR 0.69. Of the wrong answers, 7 come from retrieval and 11 from generation.
+
+Per request (4 requests at a time): latency p50 11.3 s, p95 14.6 s; tokens mean 40,079, p95 58,732; cost $0.64 for the 92 questions.
+
+Knowledge base build (14,454 pages, 100 reports, 58,758 chunks): parse 12,503 s (Docling, CPU, ran at low priority next to other work), clean 2,188 s (one 81 MB report took about 25 minutes), tag 145 s, ingest 716 s (12.0 M embedding tokens, $0.24).
+
+Routing bug found by this run: the tagger returned "Annual Report" as the name of the MongoDB report, so 74 of 92 questions matched two companies. Generic headings are now dropped from the routing names.
 
 Table serialization is left out on purpose: the original author found it slightly hurt results.
 It may come back later as an optional experiment.
