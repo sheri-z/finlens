@@ -48,7 +48,7 @@ Evaluation, in detail:
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); the 100-report build is running |
 | Inference latency | To do (per stage, p50 and p95) |
 | Token consumption per request | To do |
-| Compare with the golden dataset using `evaluation.py` | To do: needs the 100-report knowledge base and an export to its `answers.json` format |
+| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. The 92-question run waits for the 100-report knowledge base |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
 100 answers and page lists are identical to the competition winner's submission, so it is a system output,

@@ -78,7 +78,11 @@ async def score_all(samples: list[dict]) -> list[float | None]:
 
 def latest_run() -> str:
     runs = sorted(
-        (p for p in RUNS_DIR.glob("*.json") if not p.name.endswith(".ragas.json")),
+        (
+            p
+            for p in RUNS_DIR.glob("*.json")
+            if not p.name.endswith((".ragas.json", ".answers.json"))
+        ),
         key=lambda p: p.stat().st_mtime,
     )
     if not runs:
