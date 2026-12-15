@@ -12,7 +12,8 @@ Every /ask call costs OpenAI credits, so the API is locked down by default:
       start without one)
     - per-IP rate limit and a daily cap on all requests (in memory, reset on restart)
     - errors return a short message; details only go to the server log
-    - the server binds to 127.0.0.1; public access goes through a tunnel (see README)
+    - the server binds to 127.0.0.1 unless API_HOST says otherwise (the container sets
+      0.0.0.0); public access from this computer goes through a tunnel (see README)
 
 Usage:
     uv run python -m rag_demo.api                 # http://127.0.0.1:8000/docs
@@ -46,7 +47,6 @@ from rag_demo.workflow import run
 logger = logging.getLogger("rag_demo.api")
 request_log = logging.getLogger("rag_demo.requests")  # one JSON line per request
 
-HOST = "127.0.0.1"  # local only; public access goes through a tunnel
 ASK_TIMEOUT_SECONDS = 120
 
 
@@ -115,13 +115,19 @@ def require_api_key(key: Annotated[str | None, Security(api_key_header)]) -> Non
         raise HTTPException(status_code=401, detail="missing or invalid X-API-Key")
 
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
 def client_ip(request: Request) -> str:
     # Behind a Cloudflare tunnel every request comes from 127.0.0.1; Cloudflare passes the
-    # real client address in this header. The server only listens on 127.0.0.1, so the
-    # header cannot be set by someone bypassing the tunnel.
-    return request.headers.get("cf-connecting-ip") or (
-        request.client.host if request.client else "unknown"
-    )
+    # real client address in this header. That only holds while the server listens on the
+    # loopback address, so nobody can reach it without the tunnel. On any other address
+    # (a container) the header comes straight from the client and could be faked to dodge
+    # the limit, so it is ignored and the limit applies to the address of the connection.
+    peer = request.client.host if request.client else "unknown"
+    if get_settings().api_host in LOOPBACK_HOSTS:
+        return request.headers.get("cf-connecting-ip") or peer
+    return peer
 
 
 class Limiter:
@@ -285,7 +291,8 @@ async def ask(body: AskRequest) -> AskResponse:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    uvicorn.run(app, host=HOST, port=get_settings().api_port)
+    settings = get_settings()
+    uvicorn.run(app, host=settings.api_host, port=settings.api_port)
 
 
 if __name__ == "__main__":
