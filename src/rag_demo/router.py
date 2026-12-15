@@ -60,6 +60,11 @@ def _patterns() -> list[_Pattern]:
     return sorted(patterns, key=lambda p: p.length, reverse=True)
 
 
+def clear_cache() -> None:
+    """Forget the routing list, so the next question reads metadata.json again."""
+    _patterns.cache_clear()
+
+
 def companies() -> list[Company]:
     seen = {p.company.sha1: p.company for p in _patterns()}
     return list(seen.values())

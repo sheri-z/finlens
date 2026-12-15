@@ -38,7 +38,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 6 | Evaluation | Partly, see below |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
-| 9 | How to update information | To do (add or replace one report without rebuilding the rest) |
+| 9 | How to update information | Done: `rag_demo.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
 Evaluation, in detail:
 
@@ -456,6 +456,23 @@ Every `/ask` call costs OpenAI credits (about $0.005-0.01), so access is limited
 - Unexpected errors return `{"detail": "internal error"}`; details go to the server log only.
 - The server listens on 127.0.0.1 only. Public access goes through a tunnel.
 - Also set a monthly usage limit for the OpenAI key in the OpenAI dashboard.
+
+## Updating the knowledge base
+A report is identified by the SHA1 of its PDF. Every stage skips a report whose outputs are newer than its inputs, so a change only touches that report:
+```bash
+# a new company
+uv run python -m rag_demo.update add report.pdf --name "Acme Corp." --currency USD --industry Technology
+# a newer report of a company already in the knowledge base (removes the old one)
+uv run python -m rag_demo.update add new.pdf --name "Acme Corp." --currency USD --industry Technology --replaces 0279901b
+# a report that is no longer wanted
+uv run python -m rag_demo.update remove 0279901b
+curl -X POST http://127.0.0.1:8000/reload -H "X-API-Key: $API_KEY"     # a running API loads the change
+```
+`RAG_DATA_DIR` selects the knowledge base, as for the other commands. Measured on a copy of the 5-report knowledge base, adding a 6th report took 85 s (parse 72 s, clean 7 s, tag 2 s, ingest 4 s), and the other reports were skipped. Before `/reload` the API still listed 5 companies, after it 6, and a question about the new company was answered from its report. The full 100-report build took about 4 hours.
+
+Rerunning `clean`, `tag` or `ingest` alone also skips unchanged reports (`--force` redoes them). `tag` only asks the LLM about new or changed reports.
+
+Not covered: the question files and gold answers are not updated, and the API does not notice changes by itself, so `/reload` or a restart is needed.
 
 ## Postman
 

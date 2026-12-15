@@ -75,6 +75,12 @@ def _bm25(sha1: str) -> BM25:
     return BM25([c["text"] for c in _chunks(sha1)])
 
 
+def clear_caches() -> None:
+    """Forget loaded indexes and pages, so the next question reads the files again."""
+    for loader in (_index, _chunks, _pages, _bm25):
+        loader.cache_clear()
+
+
 def hybrid_search(
     sha1: str,
     query: str,
