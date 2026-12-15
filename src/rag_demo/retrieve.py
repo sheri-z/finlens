@@ -23,7 +23,7 @@ from functools import lru_cache
 import faiss
 import numpy as np
 
-from rag_demo.bm25 import BM25, rrf
+from rag_demo.bm25 import BM25, keyword_query, rrf
 from rag_demo.config import get_openai, get_settings
 from rag_demo.ingest import embed
 from rag_demo.paths import CLEAN_DIR, INDEX_DIR
@@ -76,7 +76,11 @@ def _bm25(sha1: str) -> BM25:
 
 
 def hybrid_search(
-    sha1: str, query: str, query_vector: np.ndarray, k: int = SAMPLE_CHUNKS
+    sha1: str,
+    query: str,
+    query_vector: np.ndarray,
+    k: int = SAMPLE_CHUNKS,
+    company_names: tuple[str, ...] = (),
 ) -> list[RetrievedPage]:
     """Vector and BM25 chunk rankings merged with RRF, expanded to pages.
 
@@ -86,7 +90,7 @@ def hybrid_search(
     index, chunks = _index(sha1), _chunks(sha1)
     _, ids = index.search(query_vector.reshape(1, -1), k)
     vector_ids = [int(i) for i in ids[0] if i >= 0]
-    keyword_ids = [i for i, _ in _bm25(sha1).top(query, k)]
+    keyword_ids = [i for i, _ in _bm25(sha1).top(keyword_query(query, company_names), k)]
     fused = [i for i, _ in rrf([vector_ids, keyword_ids])][:k]
     pages = _pages(sha1)
     best: dict[int, float] = {}  # page -> best cosine among its fused chunks
@@ -162,7 +166,9 @@ def retrieve(
         hybrid = get_settings().hybrid_search
     with timed("vector_search"):
         if hybrid:
-            pages = hybrid_search(companies[0].sha1, question, query_vector)
+            pages = hybrid_search(
+                companies[0].sha1, question, query_vector, company_names=companies[0].names
+            )
         else:
             pages = vector_search(companies[0].sha1, query_vector)
     if use_rerank:

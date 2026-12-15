@@ -19,6 +19,31 @@ def tokenize(text: str) -> list[str]:
     return _TOKEN.findall(text.lower())
 
 
+# Phrases that every question of the benchmark repeats. They say nothing about where the answer is.
+BOILERPLATE = re.compile(
+    r"(if (there is|data is|the data is|information is)[^.?]*?(return|state|answer)[^.?]*[.?]?)"
+    r"|(according to the annual report)|(in the annual report)|(at the end of the period[^.?]*)",
+    re.IGNORECASE,
+)
+STOPWORDS = frozenset(
+    "did does do what was is the of for in a an to and or any by as at on with from that this "
+    "value total number mention mentioned announce announced detail outline annual report latest "
+    "filing period listed return false true n a if there no".split()
+)
+
+
+def keyword_query(question: str, company_names: tuple[str, ...] = ()) -> str:
+    """The words of a question worth matching exactly.
+
+    The company name appears on almost every page of its own report and the question template
+    is the same for all questions, so both only add noise to a BM25 query.
+    """
+    text = BOILERPLATE.sub(" ", question)
+    for name in sorted(company_names, key=len, reverse=True):
+        text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
+    return " ".join(t for t in tokenize(text) if t not in STOPWORDS)
+
+
 class BM25:
     """Okapi BM25 over a fixed list of documents (here: the chunks of one report)."""
 

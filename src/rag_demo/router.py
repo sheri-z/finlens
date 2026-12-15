@@ -29,6 +29,7 @@ SHORT_NAME_MAX = 4
 class Company:
     sha1: str
     name: str  # organizer name, as used in the questions
+    names: tuple[str, ...] = ()  # every name the router matches for this company
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,11 @@ def _patterns() -> list[_Pattern]:
         raise SystemExit(f"{METADATA_PATH} not found; run rag_demo.tag first")
     patterns = []
     for doc in json.loads(METADATA_PATH.read_text()):
-        company = Company(sha1=doc["sha1"], name=doc["organizer"]["company_name"])
+        company = Company(
+            sha1=doc["sha1"],
+            name=doc["organizer"]["company_name"],
+            names=tuple(doc["routing_names"]),
+        )
         for name in doc["routing_names"]:
             patterns.append(_Pattern(_compile(name), len(name), company))
     return sorted(patterns, key=lambda p: p.length, reverse=True)

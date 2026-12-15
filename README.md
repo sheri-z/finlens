@@ -34,7 +34,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 2 | Present the PDF parsing method and chunking | Implemented (Docling, 300/50 recursive Markdown chunks, parent pages), see the Parsing, Cleaning and Ingestion sections. A comparison write-up is still to do |
 | 3 | Strict prompt with citations | Partly: pages are cited and cited pages that were not retrieved are dropped. Checking verbatim quotes against the page is still to do |
 | 4 | Structured output (Pydantic) | Done |
-| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). Measured on the 92 questions (41 with gold pages), same settings otherwise: Hit@10 0.81 to 0.73, MRR 0.69 to 0.62, total score 116.28 to 112.88. It did not help here, so it stays off |
+| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). The first version scored lower (Hit@10 0.81 to 0.73). The cause was a BM25 query full of the company name and the question template. With a cleaned query, retrieval is equal or slightly better (Hit@10 0.83) but the final score did not improve (111.5 against 114.9 and 116.3). Details: [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Partly, see below |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
