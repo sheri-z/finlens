@@ -1,0 +1,85 @@
+# Deployment
+
+The API can run in a container on a cloud host. The container image holds the API, its
+dependencies and the knowledge base. It does not hold any key.
+
+**Status:** the Dockerfile has not been built, because Docker is not installed on this computer.
+Its steps were checked one by one without Docker (see "What was tested"). No cloud account has
+been used, so nothing is deployed.
+
+## What the image contains
+
+| Part | Size | Why |
+|---|---|---|
+| Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `rag_demo.api` |
+| Knowledge base: `indexes/`, `pages_clean/`, `metadata.json` | 445 MB for 100 reports | What retrieval reads at run time |
+| Not included: PDFs, `parsed/`, `pages/` | 1.3 GB | Only needed to build the knowledge base |
+
+The split uses dependency groups in `pyproject.toml`: `build` (Docling) and `eval` (RAGAS).
+Locally they are installed by default (`default-groups`). The image uses `--no-default-groups`.
+
+## Build and run
+
+```bash
+scripts/package_kb.sh                    # copies the run-time files to deploy/kb
+docker build -t rag-demo .
+docker run --rm -p 8000:8000 --env-file .env rag-demo
+```
+
+`.env` must define `OPENAI_API_KEY` and `API_KEY`. The container listens on `0.0.0.0`
+(`API_HOST`) and on the port in `PORT` (default 8000), which hosting platforms set.
+
+## Hosting options
+
+Facts below come from the providers' pages, read on the day this was written. Prices change.
+
+| Option | Fits? | Notes |
+|---|---|---|
+| Google Cloud Run | Best fit | Free tier per month with request-based billing: 2 million requests, 180,000 vCPU-seconds, 360,000 GiB-seconds ([pricing](https://cloud.google.com/run/pricing)). A request takes about 12 s, so 1 vCPU and 1 GiB give roughly 15,000 requests a month before any charge. Scales to zero. Needs a billing account |
+| Render, free web service | Possible, with limits | 0.1 CPU and 512 MB RAM, spins down after 15 minutes without traffic and needs about a minute to start again, filesystem is erased on restart ([docs](https://render.com/docs/free)). The knowledge base is baked into the image, so the erased filesystem does not matter |
+| Hugging Face Spaces | No | Docker and Gradio Spaces need a paid plan to create. Only static Spaces are free ([docs](https://huggingface.co/docs/hub/spaces-overview)) |
+| This computer plus a Cloudflare tunnel | Works today | See [public-link.md](public-link.md). Not a cloud deployment |
+
+Memory is not the constraint. The API process used about 70 MB after answering questions about
+two companies, because an index is only loaded when a question names its company.
+OpenAI usage (about $0.007 per question) costs more than the hosting.
+
+### Cloud Run, steps
+
+1. Install the Google Cloud CLI and run `gcloud auth login`, then select a project with billing enabled.
+2. Store the keys as secrets (Secret Manager) so they are not on the command line.
+3. Deploy from this folder. `.gcloudignore` makes sure `deploy/kb` is uploaded:
+   ```bash
+   scripts/package_kb.sh
+   gcloud run deploy rag-demo --source . --region asia-east1 \
+     --set-secrets OPENAI_API_KEY=openai-key:latest,API_KEY=api-key:latest \
+     --max-instances 1 --memory 1Gi --cpu 1 --timeout 150 --allow-unauthenticated
+   ```
+   `--allow-unauthenticated` only means that Google does not check the caller. The API still
+   requires the `X-API-Key` header.
+4. Set `base_url` in the Postman collection to the service URL.
+
+## Limits to know
+
+- The rate limit and the daily cap are kept in memory per instance. `--max-instances 1` keeps
+  them meaningful, and they reset when the instance restarts or scales to zero.
+- Behind a platform proxy every connection comes from the proxy, so the per-address limit acts as
+  one limit for everyone. The daily cap is global anyway.
+- `API_HOST=0.0.0.0` makes the `cf-connecting-ip` header untrustworthy, so the API ignores it
+  unless it listens on the loopback address (a change made together with this setup).
+- A cold start loads Python and the libraries, which takes a few seconds. The first question
+  about a company also loads its index.
+- Updating the knowledge base means rebuilding the image with a new `deploy/kb`. `POST /reload`
+  is for a server that has the files on its own disk.
+
+## What was tested
+
+Without Docker, using the same commands as the Dockerfile:
+
+- `uv sync --frozen --no-default-groups --no-editable` into a clean environment: 145 MB.
+  `rag_demo.api` and `rag_demo.mcp_server` import in it.
+- That environment served the packaged knowledge base (`RAG_DATA_DIR=deploy/kb`), listened on all
+  addresses with `API_HOST=0.0.0.0`, listed 100 companies and answered a question from the
+  knowledge base (38,682 tokens, $0.0067, 19.6 s).
+
+Not tested: the Docker build itself, the `HEALTHCHECK`, the non-root user, and any cloud deployment.

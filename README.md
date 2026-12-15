@@ -37,7 +37,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 | 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). The first version scored lower (Hit@10 0.81 to 0.73). The cause was a BM25 query full of the company name and the question template. With a cleaned query, retrieval is equal or slightly better (Hit@10 0.83) but the final score did not improve (111.5 against 114.9 and 116.3). Details: [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Partly, see below |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
-| 8 | Deployment (cloud) | To do (container, free-tier hosting is being checked) |
+| 8 | Deployment (cloud) | Prepared, not deployed: `Dockerfile` (145 MB of dependencies instead of 1.5 GB, plus the 445 MB knowledge base), `API_HOST`, hosting options checked. Docker is not installed here, so the image was not built. See [docs/deployment.md](docs/deployment.md) |
 | 9 | How to update information | Done: `rag_demo.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
 Evaluation, in detail:

@@ -1,0 +1,16 @@
+# Used by `gcloud run deploy --source .`. Without this file gcloud follows .gitignore,
+# which would leave out deploy/kb (the knowledge base the image needs).
+.git
+.venv
+.env
+.pytest_cache
+.ruff_cache
+__pycache__
+data
+pdfs
+logs
+scratch
+rag_evaluation
+docs
+postman
+tests

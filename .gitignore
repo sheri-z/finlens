@@ -27,3 +27,6 @@ postman/*
 
 # Request logs (LOG_FILE)
 logs/
+
+# Packaged knowledge base for the Docker image (scripts/package_kb.sh)
+deploy/kb/
