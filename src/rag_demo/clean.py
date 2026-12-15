@@ -15,15 +15,17 @@ It also flags documents with a broken text layer (glyph codes, garbled words).
 Those should be re-parsed with `rag_demo.parse --ocr`, which replaces broken pages with OCR.
 
 Usage:
-    uv run python -m rag_demo.clean
+    uv run python -m rag_demo.clean            # skips reports that are already cleaned
+    uv run python -m rag_demo.clean --force    # clean everything again
 """
 
+import argparse
 import json
 import re
 
 from docling_core.types.doc import DoclingDocument
 
-from rag_demo.paths import CLEAN_DIR, PAGES_DIR, PARSED_DIR
+from rag_demo.paths import CLEAN_DIR, PAGES_DIR, PARSED_DIR, is_fresh
 
 EXPORT_OPTIONS = dict(
     compact_tables=True,
@@ -78,12 +80,19 @@ def clean_document(path) -> dict:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--force", action="store_true", help="clean reports that are already done")
+    args = parser.parse_args()
     paths = sorted(PARSED_DIR.glob("*.docling.json"))
     if not paths:
         raise SystemExit(f"nothing in {PARSED_DIR}; run rag_demo.parse first")
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
 
     for path in paths:
+        sha1 = path.name.removesuffix(".docling.json")
+        if not args.force and is_fresh([CLEAN_DIR / f"{sha1}.json"], [path]):
+            print(f"{sha1[:8]}  skip (already cleaned)")
+            continue
         result = clean_document(path)
         sha1 = result["sha1"]
         (CLEAN_DIR / f"{sha1}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))

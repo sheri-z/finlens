@@ -11,16 +11,18 @@ names, so those are always included.
 Output: data/erc2/metadata.json
 
 Usage:
-    uv run python -m rag_demo.tag
+    uv run python -m rag_demo.tag            # keeps the metadata of reports that did not change
+    uv run python -m rag_demo.tag --force    # ask the LLM again for every report
 """
 
+import argparse
 import csv
 import json
 import re
 from collections import Counter
 
 from rag_demo.config import get_openai, get_settings
-from rag_demo.paths import CLEAN_DIR, DATA_DIR, METADATA_PATH
+from rag_demo.paths import CLEAN_DIR, DATA_DIR, METADATA_PATH, is_fresh
 from rag_demo.prompts import TAGGING_SYSTEM_PROMPT, DocumentMetadata
 
 MAX_CHARS = 15_000  # enough for cover + contents + intro, about 4k tokens
@@ -119,6 +121,12 @@ def routing_names(organizer_name: str, meta: DocumentMetadata) -> list[str]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--force", action="store_true", help="extract again for every report")
+    args = parser.parse_args()
+    previous = {}
+    if METADATA_PATH.exists() and not args.force:
+        previous = {d["sha1"]: d for d in json.loads(METADATA_PATH.read_text())}
     organizer = {r["sha1"]: r for r in csv.DictReader(open(DATA_DIR / "subset.csv"))}
     results = []
     print(f"{'report':8}  {'name':5} {'cur':5} {'industry':8}  extracted")
@@ -126,7 +134,15 @@ def main() -> None:
         if not (CLEAN_DIR / f"{sha1}.json").exists():
             print(f"{sha1[:8]}  skipped: no cleaned pages (parse or clean failed or not run)")
             continue
-        meta = extract(sha1)
+        old = previous.get(sha1)
+        unchanged = (
+            old is not None
+            and old["organizer"]["company_name"] == row["company_name"]
+            and is_fresh([METADATA_PATH], [CLEAN_DIR / f"{sha1}.json"])
+        )
+        # The LLM is only asked for new or changed reports. The routing names are cheap, so
+        # they are always rebuilt from the stored extraction.
+        meta = DocumentMetadata.model_validate(old["extracted"]) if unchanged else extract(sha1)
         checks = {
             "company_name": same_company(meta.company_name, row["company_name"]),
             "currency": meta.currency == row["cur"],

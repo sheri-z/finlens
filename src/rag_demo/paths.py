@@ -27,3 +27,14 @@ CLEAN_DIR = DATA_DIR / "pages_clean"  # clean
 METADATA_PATH = DATA_DIR / "metadata.json"  # tag
 INDEX_DIR = DATA_DIR / "indexes"  # ingest
 RUNS_DIR = DATA_DIR / "runs"  # evaluate
+
+
+def is_fresh(outputs: list[Path], inputs: list[Path]) -> bool:
+    """True if every output exists and is at least as new as every input.
+
+    This is how a stage knows it can skip a report: adding one report leaves the others'
+    outputs newer than their inputs, and replacing a report makes its outputs stale.
+    """
+    if not all(o.exists() for o in outputs) or not all(i.exists() for i in inputs):
+        return False
+    return min(o.stat().st_mtime for o in outputs) >= max(i.stat().st_mtime for i in inputs)

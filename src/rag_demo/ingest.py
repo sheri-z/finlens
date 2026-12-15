@@ -12,9 +12,11 @@ Output in data/erc2/indexes/:
     <sha1>.chunks.json   [{"id", "page", "text"}]
 
 Usage:
-    uv run python -m rag_demo.ingest
+    uv run python -m rag_demo.ingest           # skips reports whose index is up to date
+    uv run python -m rag_demo.ingest --force   # embed everything again
 """
 
+import argparse
 import json
 
 import faiss
@@ -23,7 +25,7 @@ import tiktoken
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 
 from rag_demo.config import get_openai, get_settings
-from rag_demo.paths import CLEAN_DIR, INDEX_DIR
+from rag_demo.paths import CLEAN_DIR, INDEX_DIR, is_fresh
 from rag_demo.telemetry import record_usage
 
 CHUNK_TOKENS = 300
@@ -66,6 +68,9 @@ def build_index(vectors: np.ndarray) -> faiss.Index:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--force", action="store_true", help="embed reports that are already done")
+    args = parser.parse_args()
     paths = sorted(CLEAN_DIR.glob("*.json"))
     if not paths:
         raise SystemExit(f"nothing in {CLEAN_DIR}; run rag_demo.clean first")
@@ -74,6 +79,10 @@ def main() -> None:
     total_tokens = 0
     for path in paths:
         sha1 = path.stem
+        outputs = [INDEX_DIR / f"{sha1}.faiss", INDEX_DIR / f"{sha1}.chunks.json"]
+        if not args.force and is_fresh(outputs, [path]):
+            print(f"{sha1[:8]}  skip (index is up to date)")
+            continue
         pages = json.loads(path.read_text())["pages"]
         chunks = chunk_pages(pages)
         tokens = [len(ENCODING.encode(c["text"])) for c in chunks]
