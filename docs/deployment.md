@@ -3,9 +3,14 @@
 The API can run in a container on a cloud host. The container image holds the API, its
 dependencies and the knowledge base. It does not hold any key.
 
-**Status:** the Dockerfile has not been built, because Docker is not installed on this computer.
-Its steps were checked one by one without Docker (see "What was tested"). No cloud account has
-been used, so nothing is deployed.
+**Status:** deployed on Google Cloud Run in region `asia-east1`. The project ID and the service
+URL are not published here; `gcloud run deploy` prints the URL. The image was built by Cloud Build from the
+`Dockerfile`, so Docker is not needed on this computer. The service needs the `X-API-Key` header
+for everything except `/health`.
+
+Checked on the deployed service: `/health` returns 200, `/companies` returns 401 without the key
+and 200 with it (100 companies), and a question about Ritchie Bros. was answered from the
+knowledge base in 15.6 s (38,707 tokens, $0.0067), including the cold start.
 
 ## What the image contains
 
@@ -35,7 +40,7 @@ Facts below come from the providers' pages, read on the day this was written. Pr
 
 | Option | Fits? | Notes |
 |---|---|---|
-| Google Cloud Run | Best fit | Free tier per month with request-based billing: 2 million requests, 180,000 vCPU-seconds, 360,000 GiB-seconds ([pricing](https://cloud.google.com/run/pricing)). A request takes about 12 s, so 1 vCPU and 1 GiB give roughly 15,000 requests a month before any charge. Scales to zero. Needs a billing account |
+| Google Cloud Run | Used. Best fit | Free tier per month with request-based billing: 2 million requests, 180,000 vCPU-seconds, 360,000 GiB-seconds ([pricing](https://cloud.google.com/run/pricing)). A request takes about 12 s, so 1 vCPU and 1 GiB give roughly 15,000 requests a month before any charge. Scales to zero. Needs a billing account |
 | Render, free web service | Possible, with limits | 0.1 CPU and 512 MB RAM, spins down after 15 minutes without traffic and needs about a minute to start again, filesystem is erased on restart ([docs](https://render.com/docs/free)). The knowledge base is baked into the image, so the erased filesystem does not matter |
 | Hugging Face Spaces | No | Docker and Gradio Spaces need a paid plan to create. Only static Spaces are free ([docs](https://huggingface.co/docs/hub/spaces-overview)) |
 | This computer plus a Cloudflare tunnel | Works today | See [public-link.md](public-link.md). Not a cloud deployment |
@@ -44,20 +49,29 @@ Memory is not the constraint. The API process used about 70 MB after answering q
 two companies, because an index is only loaded when a question names its company.
 OpenAI usage (about $0.007 per question) costs more than the hosting.
 
-### Cloud Run, steps
+### Cloud Run, what was done
 
-1. Install the Google Cloud CLI and run `gcloud auth login`, then select a project with billing enabled.
-2. Store the keys as secrets (Secret Manager) so they are not on the command line.
-3. Deploy from this folder. `.gcloudignore` makes sure `deploy/kb` is uploaded:
+1. Upgraded the free-trial billing account to a pay-as-you-go account (the card is entered by the owner).
+2. Created a budget with an enforced spend cap: `rag-demo-10usd`, $10 a month, scope Cloud Run in
+   this project, email alerts at $5, $8 and $10. At the cap Google pauses Cloud Run. The cap is not
+   instant, so the final cost can be slightly above $10. It resets at the start of each month.
+3. Enabled the APIs: Cloud Run, Cloud Build, Artifact Registry, Secret Manager.
+4. Stored the two keys in Secret Manager (`openai-key`, `api-key`) and let the default compute
+   service account read them. The keys are not in the image or on the command line.
+5. Deployed from this folder (`.gcloudignore` keeps `deploy/kb` in the upload):
    ```bash
    scripts/package_kb.sh
    gcloud run deploy rag-demo --source . --region asia-east1 \
      --set-secrets OPENAI_API_KEY=openai-key:latest,API_KEY=api-key:latest \
+     --set-env-vars DAILY_REQUEST_LIMIT=100 \
      --max-instances 1 --memory 1Gi --cpu 1 --timeout 150 --allow-unauthenticated
    ```
-   `--allow-unauthenticated` only means that Google does not check the caller. The API still
-   requires the `X-API-Key` header.
-4. Set `base_url` in the Postman collection to the service URL.
+   `--allow-unauthenticated` only means Google does not check the caller. The API still requires
+   the `X-API-Key` header, and the daily cap is 100 requests.
+6. Set `base_url` in the Postman collection to the service URL.
+
+To update the knowledge base or the code, run the same `gcloud run deploy` command again.
+To remove everything: `gcloud run services delete rag-demo --region asia-east1`.
 
 ## Limits to know
 
@@ -82,4 +96,6 @@ Without Docker, using the same commands as the Dockerfile:
   addresses with `API_HOST=0.0.0.0`, listed 100 companies and answered a question from the
   knowledge base (38,682 tokens, $0.0067, 19.6 s).
 
-Not tested: the Docker build itself, the `HEALTHCHECK`, the non-root user, and any cloud deployment.
+The Dockerfile itself was built and run by Cloud Build and Cloud Run, which is the test that
+matters. Not tested: `docker build` on a local machine, and the `HEALTHCHECK` line (Cloud Run does
+not use it).
