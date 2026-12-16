@@ -67,8 +67,8 @@ def load_all_companies() -> dict[str, str]:
     return {r["sha1"]: r["company_name"] for r in csv.DictReader(io.StringIO(text))}
 
 
-def company_of(question: str, companies: dict[str, str]) -> str | None:
-    """sha1 of the company a question names, or None if it names none or several.
+def companies_in(question: str, companies: dict[str, str]) -> list[str]:
+    """sha1 of every company a question names.
 
     Longest names first, and each match is cut out of the question, so a short name inside
     a longer one is not counted twice. Whole words only, ignoring case.
@@ -79,6 +79,12 @@ def company_of(question: str, companies: dict[str, str]) -> str | None:
         if pattern.search(question):
             found.append(digest)
             question = pattern.sub(" ", question)
+    return found
+
+
+def company_of(question: str, companies: dict[str, str]) -> str | None:
+    """sha1 of the one company a question names, or None if it names none or several."""
+    found = companies_in(question, companies)
     return found[0] if len(found) == 1 else None
 
 
@@ -121,20 +127,23 @@ def write_subset(companies: dict[str, str]) -> None:
     print(f"ok    subset.csv ({len(rows)} companies)")
 
 
-def write_questions(companies: dict[str, str]) -> list[dict]:
+def write_questions(companies: dict[str, str], include_comparisons: bool) -> list[dict]:
     gold = json.loads(fetch(f"{ORGANIZER_URL}/answers.json"))
     questions, skipped = [], 0
     for text, info in gold.items():
-        sha = company_of(text, companies)
-        if sha is None:
+        found = companies_in(text, companies)
+        # Questions that compare several companies are only kept when all reports are present.
+        if len(found) != 1 and not (include_comparisons and len(found) > 1):
             skipped += 1
             continue
+        sha = found[0] if len(found) == 1 else None
         questions.append(
             {
                 "text": text,
                 "kind": info["kind"],
                 "sha1": sha,
-                "company": companies[sha],
+                "company": companies[sha] if sha else None,
+                **({"companies": found} if sha is None else {}),
                 # several answers / reference pools mean any one of them is accepted
                 "gold_answers": info["answers"],
                 "gold_reference_pools": [
@@ -172,7 +181,7 @@ def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     download_pdfs(companies, args.pdf_source)
     write_subset(companies)
-    questions = write_questions(companies)
+    questions = write_questions(companies, include_comparisons=args.all)
     write_ilya_answers(questions)
     print(f"done -> {DATA_DIR}")
 
