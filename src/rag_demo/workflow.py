@@ -34,6 +34,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.graph import END, START, StateGraph
 
 from rag_demo.answer import Answer, answer_from_pages
+from rag_demo.compare import answer_comparison, parse_comparison
 from rag_demo.config import get_openai, get_settings
 from rag_demo.prompts import (
     ANSWER_PROMPTS,
@@ -68,6 +69,7 @@ class State(TypedDict, total=False):
     kind: AnswerKind | None
     kind_detected: bool
     company: str | None
+    comparison: bool  # several companies compared in one question
     pages: list[RetrievedPage]
     fallback_reason: str | None
     web_results: list[dict]
@@ -119,6 +121,12 @@ def route_node(state: State) -> State:
         }
     if len(companies) > 1:
         names = ", ".join(c.name for c in companies)
+        if parse_comparison(state["question"]):
+            return {
+                "company": None,
+                "comparison": True,
+                "trace": _trace(state, f"route: comparison of {len(companies)} companies"),
+            }
         return {
             "company": None,
             "fallback_reason": f"several companies ({names}), not supported yet",
@@ -144,6 +152,11 @@ async def answer_from_kb_node(state: State) -> State:
         answer_from_pages, state["question"], state["kind"], state["pages"], state["company"]
     )
     return {"answer": result, "trace": _trace(state, "answer: knowledge base")}
+
+
+async def compare_node(state: State) -> State:
+    result = await asyncio.to_thread(answer_comparison, state["question"])
+    return {"answer": result, "trace": _trace(state, "answer: comparison of companies")}
 
 
 async def web_search_node(state: State) -> State:
@@ -213,6 +226,8 @@ async def answer_from_web_node(state: State) -> State:
 
 
 def after_route(state: State) -> str:
+    if state.get("comparison"):
+        return "compare"
     return "web_search" if state.get("fallback_reason") else "retrieve"
 
 
@@ -225,15 +240,17 @@ def build_graph():
     graph.add_node("classify", classify_node)
     graph.add_node("route", route_node)
     graph.add_node("retrieve", retrieve_node)
+    graph.add_node("compare", compare_node)
     graph.add_node("answer_from_kb", answer_from_kb_node)
     graph.add_node("web_search", web_search_node)
     graph.add_node("answer_from_web", answer_from_web_node)
 
     graph.add_edge(START, "classify")
     graph.add_edge("classify", "route")
-    graph.add_conditional_edges("route", after_route, ["retrieve", "web_search"])
+    graph.add_conditional_edges("route", after_route, ["retrieve", "compare", "web_search"])
     graph.add_conditional_edges("retrieve", after_retrieve, ["answer_from_kb", "web_search"])
     graph.add_edge("answer_from_kb", END)
+    graph.add_edge("compare", END)
     graph.add_edge("web_search", "answer_from_web")
     graph.add_edge("answer_from_web", END)
     return graph.compile()

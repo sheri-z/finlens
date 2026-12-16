@@ -57,7 +57,7 @@ R 83.8/100, total 123.73/150. Scoring a system against it measures similarity to
 are also reported against the organizers' answers.
 
 ### Results on the 100-report knowledge base
-Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions (the 8 multi-company ones are not answered yet).
+Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions (the 8 comparison questions are in the next table).
 
 | Measure | Ours | Ilya's submission |
 |---|---|---|
@@ -67,6 +67,26 @@ Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions 
 | `evaluation.py`, fully correct | 47 of 92 answered | n/a |
 
 Retrieval (41 questions with gold pages): Hit@1 0.58, Hit@10 0.81, MRR 0.69. Of the wrong answers, 7 come from retrieval and 11 from generation.
+
+### All 100 questions, with the comparison questions
+Run `full-100`: the same settings, plus the 8 questions that compare five companies. These are
+answered as in the original approach (`rag_demo.compare`): the question is split by a regular
+expression into one question per company, each is answered from its own report in parallel,
+and the lowest or highest number is picked in Python. A company whose answer is N/A (missing,
+or in another currency than asked) is left out, as the question says.
+
+| Measure | Ours | Ilya's submission |
+|---|---|---|
+| G (answers) | 77.0 / 100 | 81.83 / 100 |
+| R (references) | 84.4 / 100 | 83.8 / 100 |
+| Total (organizers' rules) | 119.2 / 150 | 123.73 / 150 |
+| `evaluation.py`, fully correct | 47 of 100 | n/a |
+
+Of the 8 comparison questions, 6 name the right company. The 2 wrong ones come from a wrong
+number for one company, not from the comparison: Poste Italiane's revenue was returned as
+10,053,000 and RWE's total assets as 59,245, both reports state the figures in millions (the
+unit was not applied). All 8 get 0 for references: the pages cited for the right company are not
+among the gold pages, which list pages in all five reports. These questions have no retrieval metrics.
 
 Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 

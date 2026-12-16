@@ -178,7 +178,9 @@ def run(questions: list[dict]) -> list[dict]:
     for q, (a, usage) in zip(questions, tracked):
         cited = [f"{r['sha1']}:{r['page']}" for r in a.references]
         score = score_answer(q, a.value, cited)
-        retrieval = retrieval_score(q, a.retrieved_pages)
+        # A comparison question has gold pages in several reports; page numbers alone
+        # cannot be ranked across reports, so it has no retrieval metrics.
+        retrieval = None if q.get("companies") else retrieval_score(q, a.retrieved_pages)
         results.append(
             {
                 **a.to_dict(),

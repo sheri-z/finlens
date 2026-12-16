@@ -68,6 +68,11 @@ def generate(question: str, kind: AnswerKind, pages: list[RetrievedPage]):
 def answer(question: str, kind: AnswerKind) -> Answer:
     """Answer from the knowledge base only (used by the evaluation)."""
     companies = route(question)
+    if len(companies) > 1:
+        from rag_demo.compare import answer_comparison, parse_comparison  # avoids a cycle
+
+        if parse_comparison(question):
+            return answer_comparison(question, companies)
     pages = retrieve(question)
     if not pages:
         return Answer(

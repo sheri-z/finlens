@@ -100,7 +100,9 @@ def main() -> None:
     questions = json.loads((RUNS_DIR.parent / "questions.json").read_text())
     sha1_of = {q["text"]: q["sha1"] for q in questions}
 
-    pairs = [(a, sample(a, sha1_of[a["question"]])) for a in run["answers"]]
+    # A comparison question draws on several reports, so it has no single context to judge.
+    single = [a for a in run["answers"] if sha1_of[a["question"]] is not None]
+    pairs = [(a, sample(a, sha1_of[a["question"]])) for a in single]
     to_score = [(a, s) for a, s in pairs if s is not None]
     print(f"run {name}: scoring {len(to_score)} answers, skipping {len(pairs) - len(to_score)} N/A")
     scores = asyncio.run(score_all([s for _, s in to_score]))
