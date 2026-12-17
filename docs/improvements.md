@@ -14,11 +14,23 @@ proposed changes has been tried unless stated.
 By type: boolean 18 of 24, name 8 of 9, number 47 of 58 (41 of those 58 have the gold answer N/A,
 so only about 17 number questions test real extraction), **names (lists) 3.25 of 9**.
 
-1. **The `names` type is the weakest.** Questions such as "which leadership positions changed at X"
-   score 3.25 of 9. The answer is a list, scored by overlap with the gold list, so a missing or
-   extra position costs a lot. Look at what the retrieval returns for these questions (the pages
-   with the executive list), and check whether the prompt example for lists matches the
-   benchmark's wording.
+1. **The `names` type is the weakest, but the causes are mixed.** All 9 questions of this type but
+   one ask the same thing: "which leadership positions changed at X in the reporting period".
+   Looking at the 9 answers of `full-100-final`:
+   - 2 right (Blue Apron, Kelly Partners).
+   - 3 retrieval misses (Datalogic, Duni, Origin): no gold page in the top 10, so the answer model
+     never saw the page that says who changed.
+   - 2 answers where the gold is N/A and we listed positions (Crombie, Wheeler). The reports
+     mention executives, but the gold says nothing changed.
+   - 1 partial and 1 wording mismatch: Westwater's gold is "President and Chief Executive Officer",
+     we returned three other positions; Origin's gold has 2 of the 3 positions we listed, so the
+     overlap score is 0.25.
+   The gold labels depend on what the organizers counted as a change, and the model lists every
+   executive it sees. A prompt that asks for a position only when the report states an
+   appointment, resignation or departure in the period could remove the 2 false positives, and
+   a query that targets "appointed", "resigned", "departure" could fix some of the retrieval
+   misses. Neither was tried, because nine questions are too few to tell a gain from the
+   run-to-run noise.
 2. **N/A is decided in both directions.** 6 false answers and 8 false N/A in 100 questions is the
    largest group of value errors. A second pass only for N/A decisions (is there any page that
    states this metric?) could be cheaper than changing the main prompt.
@@ -94,7 +106,7 @@ Per question (mean of 100): 51,600 tokens and 12.6 s. **Reranking takes 75% of t
 
 ## 8. Order I would work in
 
-1. `names` questions (cheapest to look at, and 5.75 points are lost there).
+1. `names` questions: 5.75 points are lost there, but only with a better query for "appointed / resigned" and a stricter prompt, and the 9 questions are too few to measure a gain.
 2. Larger rerank batches (cost and latency).
 3. Stronger answer model, measured with `--repeat 3`.
 4. N/A second pass.
