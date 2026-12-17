@@ -214,6 +214,10 @@ Pay attention if value wrapped in parentheses, it means that value is negative.
 - Example for numbers in thousands:
     Value from context: 4970,5 (in thousands $)
     Final answer: 4970500
+- Example for numbers in millions:
+    Value from context: 59,245 (in € million)
+    Final answer: 59245000000
+    The final answer is always the full number. Never return 59245 for a value stated in millions.
 
 - Return 'N/A' if metric provided is in a different currency than mentioned in the question
     Example of value from context: 780000 USD, but question mentions EUR

@@ -84,9 +84,18 @@ or in another currency than asked) is left out, as the question says.
 
 Of the 8 comparison questions, 6 name the right company. The 2 wrong ones come from a wrong
 number for one company, not from the comparison: Poste Italiane's revenue was returned as
-10,053,000 and RWE's total assets as 59,245, both reports state the figures in millions (the
-unit was not applied). All 8 get 0 for references: the pages cited for the right company are not
-among the gold pages, which list pages in all five reports. These questions have no retrieval metrics.
+10,053,000 and RWE's total assets as 59,245, and both reports state the figures in millions
+(the unit was not applied). All 8 get 0 for references: the pages cited for the right company are
+not among the gold pages, which list pages in all five reports. These questions have no retrieval metrics.
+
+**Unit errors.** `scripts/unit_experiment.py` asks for "Total assets" of 12 companies that report
+in millions, 3 times each, and compares the final number with the amount (with its unit) that the
+model quotes in its own summary. Before: 11 of 36 answers disagreed (8 agreed, 17 could not be
+checked). An example for millions was added to the number prompt (`prompts.py`). After: 8 disagree,
+13 agree. RWE and Empire Company are still wrong in every run (RWE 59,245 million came back as
+59,245,000). On the benchmark the change made no difference (total 119.2 before, 119.4 after,
+6 of 8 comparison questions right in both), so it is a small improvement that the 100 questions
+cannot show.
 
 Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 
