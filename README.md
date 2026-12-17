@@ -44,7 +44,7 @@ Evaluation, in detail:
 
 | Item | Status |
 |---|---|
-| RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness. Answer Relevancy is in `ragas_eval.py` but was never run: the OpenAI credits ran out before the first run |
+| RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness. Answer Relevancy added, see below |
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
@@ -115,6 +115,13 @@ values do match the real figures for RWE (EUR 59.2 billion) and Empire (CAD 16.6
 benchmark (`full-100-final`): total 118.4 against 119.2 and 119.4 before. The 8 comparison questions
 are now all correct (6 of 8 before). The drop is in answers that are not about units (a few
 true/false answers flipped between runs), which is the run-to-run noise measured earlier (about 1.4).
+
+**RAGAS on the 100-report run** (`full-100-final`, evaluator `gpt-4o-mini`; 45 answers scored, 47 N/A
+answers and the 8 comparison answers skipped): Faithfulness 0.74 (16 of 45 fully supported),
+Answer Relevancy 0.75. Right answers score 0.78 and 0.76, wrong ones 0.67 and 0.73, so faithfulness
+separates them a little and relevancy hardly at all. The 5-report run measured earlier gave a
+Faithfulness of 0.79. Relevancy is a weak signal here because the response is a short summary plus a
+number, and the metric works by regenerating questions from the response.
 
 **Citation check** (`uv run python -m rag_demo.grounding --run NAME`, no LLM, no cost). A number
 must appear on a cited page (same significant digits, scale ignored) and a name must appear in the
