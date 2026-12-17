@@ -30,6 +30,7 @@ class Company:
     sha1: str
     name: str  # organizer name, as used in the questions
     names: tuple[str, ...] = ()  # every name the router matches for this company
+    currency: str | None = None  # currency of the report, as extracted by the tagging step
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ def _patterns() -> list[_Pattern]:
             sha1=doc["sha1"],
             name=doc["organizer"]["company_name"],
             names=tuple(doc["routing_names"]),
+            currency=(doc.get("extracted") or {}).get("currency"),
         )
         for name in doc["routing_names"]:
             patterns.append(_Pattern(_compile(name), len(name), company))

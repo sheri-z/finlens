@@ -9,8 +9,11 @@ Two differences from the original:
     - the comparison is done in Python on the numbers, not by an LLM. The sub-answers are
       already numbers (or N/A), so the largest or smallest is a lookup, not a judgment
 
-A company whose sub-answer is N/A (data missing, or in another currency than asked for) is left
-out, as the question says. If no company is left, the answer is N/A.
+A company is left out, as the question says, when its report is in another currency than the one
+asked for (known from the tagging step, so no model call is made for it) or when its sub-answer
+is N/A (data missing). Asking the model about a report in another currency was not reliable: Duni
+Group (SEK) was sometimes answered with a number when EUR was asked. If no company is left,
+the answer is N/A.
 
 References are all pages cited for any of the companies, like the original.
 
@@ -62,6 +65,11 @@ def sub_question(comparison: Comparison, company: str) -> str:
     )
 
 
+def in_currency(company: Company, comparison: Comparison) -> bool:
+    """False if the report is known to be in another currency than the question asks for."""
+    return not company.currency or company.currency.upper() == comparison.currency
+
+
 def pick(comparison: Comparison, values: dict[str, float | int | str]) -> str | None:
     """The company with the lowest or highest number. Non-numbers (N/A) are ignored."""
     numbers = {
@@ -81,12 +89,18 @@ def answer_comparison(question: str, companies: list[Company] | None = None) -> 
         raise ValueError("not a comparison question")
     companies = companies or route(question)
 
+    asked = [c for c in companies if in_currency(c, comparison)]
+    skipped = [c for c in companies if c not in asked]
+
     # Pool threads start with an empty context; copy ours so token usage is still counted.
-    jobs = [(c, sub_question(comparison, c.name), contextvars.copy_context()) for c in companies]
-    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        answers = list(pool.map(lambda j: j[2].run(answer, j[1], "number"), jobs))
+    jobs = [(c, sub_question(comparison, c.name), contextvars.copy_context()) for c in asked]
+    answers = []
+    if jobs:
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            answers = list(pool.map(lambda j: j[2].run(answer, j[1], "number"), jobs))
 
     values = {c.name: a.value for (c, _, _), a in zip(jobs, answers)}
+    values.update({c.name: "N/A" for c in skipped})
     winner = pick(comparison, values)
 
     references, seen = [], set()
@@ -97,7 +111,15 @@ def answer_comparison(question: str, companies: list[Company] | None = None) -> 
                 seen.add(key)
                 references.append(ref)
 
-    lines = [f"{name}: {value}" for name, value in values.items()]
+    lines = []
+    for c in companies:
+        if c in skipped:
+            lines.append(
+                f"{c.name}: not asked, the report is in {c.currency}, "
+                f"the question asks {comparison.currency}"
+            )
+        else:
+            lines.append(f"{c.name}: {values[c.name]}")
     if winner is None:
         summary = f"No company has a {comparison.metric} in {comparison.currency}."
     else:

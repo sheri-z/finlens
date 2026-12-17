@@ -33,3 +33,14 @@ def test_pick_returns_none_when_no_company_has_a_number():
 
 def test_pick_does_not_treat_a_boolean_as_a_number():
     assert pick(Comparison("lowest", "x", "EUR"), {"A": False, "B": 5}) == "B"
+
+
+def test_in_currency_skips_reports_in_another_currency():
+    from rag_demo.compare import in_currency
+    from rag_demo.router import Company
+
+    comparison = Comparison("lowest", "total assets", "EUR")
+    assert in_currency(Company("a" * 40, "A", currency="EUR"), comparison)
+    assert in_currency(Company("a" * 40, "A", currency="eur"), comparison)
+    assert not in_currency(Company("b" * 40, "B", currency="SEK"), comparison)
+    assert in_currency(Company("c" * 40, "C"), comparison)  # currency unknown: ask the model

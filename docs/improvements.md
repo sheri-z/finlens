@@ -53,10 +53,14 @@ Per question (mean of 100): 51,600 tokens and 12.6 s. **Reranking takes 75% of t
 - Fixed this round: a unit given only in a table heading was missed. Two changes now handle it
   (`unit_hints`, `reconcile_units`).
 - Still open: a figure quoted in the text without a unit nearby, and reports with two currencies.
-- **Comparison questions are not stable.** Duni Group reports in SEK, and the question asks for
-  EUR. The model sometimes answers N/A (correct) and sometimes returns a number (3 runs: 1 wrong).
-  The report currency is already extracted by the tagging step, so a company whose report currency
-  differs from the question currency can be dropped before any model call.
+- **Comparison questions were not stable, now fixed.** Duni Group reports in SEK and the question
+  asks for EUR. The model sometimes answered N/A (correct) and sometimes returned a number (1 wrong
+  in 3 runs). A company whose report currency differs from the question currency is now dropped
+  before any model call, using the currency from the tagging step. The 8 comparison questions, 3 runs
+  each: 24 of 24 right. Companies that report in USD or SEK are no longer queried, so each
+  comparison also costs less. The risk is a wrongly extracted currency: NuCana (a GBP reporter) was
+  extracted as USD, which is harmless here because both differ from EUR, but a EUR reporter
+  extracted as another currency would be dropped.
 
 ## 5. Measuring
 
@@ -91,7 +95,6 @@ Per question (mean of 100): 51,600 tokens and 12.6 s. **Reranking takes 75% of t
 ## 8. Order I would work in
 
 1. `names` questions (cheapest to look at, and 5.75 points are lost there).
-2. Currency pre-filter for comparison questions.
-3. Larger rerank batches (cost and latency).
-4. Stronger answer model, measured with `--repeat 3`.
-5. N/A second pass.
+2. Larger rerank batches (cost and latency).
+3. Stronger answer model, measured with `--repeat 3`.
+4. N/A second pass.
