@@ -104,6 +104,15 @@ class Company(BaseModel):
     sha1: str
 
 
+def page_reference(ref: dict, default_company: str | None) -> PageReference:
+    """A cited page with its company. A comparison answer cites pages of several reports,
+    so the company comes from the report's sha1, not from the answer."""
+    names = {c.sha1: c.name for c in companies()}
+    return PageReference(
+        company=names.get(ref["sha1"]) or default_company or ref["sha1"], page=ref["page"]
+    )
+
+
 # --- access control ----------------------------------------------------------
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
@@ -279,7 +288,7 @@ async def ask(body: AskRequest) -> AskResponse:
         answer=a.value,
         source=a.source,
         company=a.company,
-        references=[PageReference(company=a.company, page=r["page"]) for r in a.references],
+        references=[page_reference(r, a.company) for r in a.references],
         web_sources=[WebSource(**s) for s in a.web_sources],
         reasoning_summary=a.reasoning_summary,
         fallback_reason=state.get("fallback_reason"),
