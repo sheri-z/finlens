@@ -97,6 +97,12 @@ checked). An example for millions was added to the number prompt (`prompts.py`).
 6 of 8 comparison questions right in both), so it is a small improvement that the 100 questions
 cannot show.
 
+Why RWE and Empire stay wrong: the unit is not next to the figure. RWE's balance sheet row reads
+`Total assets | 59,245 | 38,113` and Empire's `Total assets | $ 16,593.6`, and "in millions" is only
+in a heading elsewhere on the page or in another table. The model then reads 16,593.6 as a number
+in thousands. A fix would have to look for the unit in the page heading before answering; this
+was not tried.
+
 Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 
 Per request (4 requests at a time): latency p50 11.3 s, p95 14.6 s; tokens mean 40,079, p95 58,732; cost $0.64 for the 92 questions.
