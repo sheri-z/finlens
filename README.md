@@ -30,12 +30,12 @@ manually proofread gold answers for 17 questions. The winner's answers from
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | FastAPI for the RAG, tested with Postman | Done: 14 requests, 45 assertions |
+| 1 | FastAPI for the RAG, tested with Postman | Done: 16 requests, 56 assertions (run with Newman against the current code; includes usage, `/reload` and a comparison question) |
 | 2 | Present the PDF parsing method and chunking | Done: [docs/parsing-and-chunking.md](docs/parsing-and-chunking.md) (Docling, OCR for broken text layers, cleaning, 300/50 chunks, numbers from the 100 reports). The chunk size was not tuned |
 | 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved (others are dropped), and `rag_demo.grounding` checks that a number or name appears on a cited page. On the final run only 26 of 100 answers can be checked this way, and the check does not tell right from wrong answers (see below) |
 | 4 | Structured output (Pydantic) | Done |
 | 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). The first version scored lower (Hit@10 0.81 to 0.73). The cause was a BM25 query full of the company name and the question template. With a cleaned query, retrieval is equal or slightly better (Hit@10 0.83) but the final score did not improve (111.5 against 114.9 and 116.3). Details: [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
-| 6 | Evaluation | Partly, see below |
+| 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
 | 9 | How to update information | Done: `rag_demo.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
@@ -48,7 +48,7 @@ Evaluation, in detail:
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
-| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. On the 100-report knowledge base (92 questions answered): 47 fully correct, 80 values match, 48 page sets match |
+| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. On the 100-report knowledge base (all 100 questions): 47 fully correct, 82 values match, 47 page sets match |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
 100 answers and page lists are identical to the competition winner's submission, so it is a system output,
