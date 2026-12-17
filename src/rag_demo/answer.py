@@ -13,7 +13,9 @@ Usage:
 """
 
 import argparse
+import re
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
 
 from rag_demo.config import get_openai, get_settings
 from rag_demo.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT, AnswerKind
@@ -40,8 +42,68 @@ class Answer:
         return asdict(self)
 
 
+UNIT_PHRASE = re.compile(
+    r"\([^)\n|]{0,20}\b(?:in\s+)?(?:thousands?|millions?|billions?)\b[^)\n|]{0,30}\)"
+    r"|[€$£¥]\s*(?:in\s+)?(?:thousands?|millions?|billions?)\b"  # € million
+    r"|\bin\s+(?:thousands?|millions?|billions?)\b",  # in millions
+    re.IGNORECASE,
+)
+
+
+def unit_hints(text: str, limit: int = 3) -> list[str]:
+    """Phrases such as "($ in millions)" or "€ million" found on a page.
+
+    A table heading states the unit once, far from the rows. Models often miss it and read 16,593.6
+    as thousands. Listing the phrases at the top of the page makes them hard to miss.
+    """
+    found = dict.fromkeys(" ".join(m.group(0).split()) for m in UNIT_PHRASE.finditer(text))
+    return list(found)[:limit]
+
+
+UNIT_FACTOR = {
+    "thousand": Decimal(10) ** 3,
+    "million": Decimal(10) ** 6,
+    "billion": Decimal(10) ** 9,
+}
+STATED_AMOUNT = re.compile(r"(\d[\d,]*\.?\d*)\s*(thousand|million|billion)\b", re.IGNORECASE)
+
+
+def _digits(number: Decimal) -> str:
+    """Significant digits without the position of the decimal point: 16593.6 and 16593600 match."""
+    return format(number.normalize(), "f").replace(".", "").strip("0")
+
+
+def reconcile_units(value, text: str):
+    """Fix a final number whose scale disagrees with the amount the model quoted with its unit.
+
+    The model often writes "total assets were €59,245 million, no adjustment needed" and then
+    returns 59245000. If an amount with a unit in its own text has exactly the digits of the final
+    number but another scale, the quoted amount times its unit is used. A number that already
+    matches an amount in the text, or that shares no digits with any, is left alone.
+    """
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value == 0:
+        return value
+    final = Decimal(str(value))
+    candidates = []
+    for match in STATED_AMOUNT.finditer(text):
+        amount = Decimal(match[1].replace(",", "").rstrip("."))
+        expected = amount * UNIT_FACTOR[match[2].lower()]
+        if expected == final:
+            return value  # already consistent with the text
+        if _digits(amount) == _digits(final):
+            candidates.append(expected)
+    if not candidates:
+        return value
+    fixed = candidates[0]
+    return int(fixed) if fixed == fixed.to_integral_value() else float(fixed)
+
+
 def format_context(pages: list[RetrievedPage]) -> str:
-    parts = [f'Text retrieved from page {p.page}: \n"""\n{p.text}\n"""' for p in pages]
+    parts = []
+    for p in pages:
+        hints = unit_hints(p.text)
+        note = f"(units stated on this page: {'; '.join(hints)})\n" if hints else ""
+        parts.append(f'Text retrieved from page {p.page}: \n{note}"""\n{p.text}\n"""')
     return "\n\n---\n\n".join(parts)
 
 
@@ -94,10 +156,15 @@ def answer_from_pages(
     cited = list(dict.fromkeys(result.relevant_pages))  # dedupe, keep order
     if result.final_answer == "N/A":
         cited = []  # N/A means no page supports an answer (as in the original)
+    value = result.final_answer
+    if kind == "number":
+        value = reconcile_units(
+            value, result.reasoning_summary + "\n" + result.step_by_step_analysis
+        )
     return Answer(
         question=question,
         kind=kind,
-        value=result.final_answer,
+        value=value,
         references=[{"sha1": sha1, "page": p} for p in cited if p in retrieved],
         reasoning_summary=result.reasoning_summary,
         step_by_step_analysis=result.step_by_step_analysis,

@@ -82,3 +82,33 @@ def test_routing_names_drop_generic_headings():
         company_name="Annual Report", aliases=["MongoDB", "NYSE American"]
     )
     assert routing_names("MongoDB, Inc.", meta) == ["MongoDB, Inc.", "MongoDB"]
+
+
+def test_unit_hints_find_table_units():
+    from rag_demo.answer import unit_hints
+
+    text = (
+        "Balance sheet (abridged) € million | 2022 |\nTotal assets | 59,245 |\n"
+        "Financial Position ($ in millions) | 2022"
+    )
+    assert unit_hints(text) == ["€ million", "($ in millions)"]
+    assert unit_hints("Revenue grew to 5 percent in the year.") == []
+
+
+def test_reconcile_units_fixes_the_scale_the_model_forgot():
+    from rag_demo.answer import reconcile_units
+
+    said = "Total assets were EUR 59,245 million, so no adjustment is needed."
+    assert reconcile_units(59245000, said) == 59_245_000_000
+    assert reconcile_units(59245, said) == 59_245_000_000
+    assert reconcile_units(16593600, "Total assets of $16,593.6 million") == 16_593_600_000
+
+
+def test_reconcile_units_leaves_correct_or_unrelated_values_alone():
+    from rag_demo.answer import reconcile_units
+
+    said = "Revenue was 873,782 thousand. Net profit was 12 million."
+    assert reconcile_units(873782000, said) == 873782000  # already right
+    assert reconcile_units(5000000, said) == 5000000  # no matching digits
+    assert reconcile_units("N/A", said) == "N/A"
+    assert reconcile_units(True, said) is True

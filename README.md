@@ -32,7 +32,7 @@ manually proofread gold answers for 17 questions. The winner's answers from
 |---|---|---|
 | 1 | FastAPI for the RAG, tested with Postman | Done: 14 requests, 45 assertions |
 | 2 | Present the PDF parsing method and chunking | Done: [docs/parsing-and-chunking.md](docs/parsing-and-chunking.md) (Docling, OCR for broken text layers, cleaning, 300/50 chunks, numbers from the 100 reports). The chunk size was not tuned |
-| 3 | Strict prompt with citations | Partly: pages are cited and cited pages that were not retrieved are dropped. Checking verbatim quotes against the page is still to do |
+| 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved (others are dropped), and `rag_demo.grounding` checks that a number or name appears on a cited page. On the final run only 26 of 100 answers can be checked this way, and the check does not tell right from wrong answers (see below) |
 | 4 | Structured output (Pydantic) | Done |
 | 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). The first version scored lower (Hit@10 0.81 to 0.73). The cause was a BM25 query full of the company name and the question template. With a cleaned query, retrieval is equal or slightly better (Hit@10 0.83) but the final score did not improve (111.5 against 114.9 and 116.3). Details: [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Partly, see below |
@@ -44,7 +44,7 @@ Evaluation, in detail:
 
 | Item | Status |
 |---|---|
-| RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness |
+| RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness. Answer Relevancy is in `ragas_eval.py` but was never run: the OpenAI credits ran out before the first run |
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
@@ -97,11 +97,31 @@ checked). An example for millions was added to the number prompt (`prompts.py`).
 6 of 8 comparison questions right in both), so it is a small improvement that the 100 questions
 cannot show.
 
-Why RWE and Empire stay wrong: the unit is not next to the figure. RWE's balance sheet row reads
+Why RWE and Empire were wrong: the unit is not next to the figure. RWE's balance sheet row reads
 `Total assets | 59,245 | 38,113` and Empire's `Total assets | $ 16,593.6`, and "in millions" is only
-in a heading elsewhere on the page or in another table. The model then reads 16,593.6 as a number
-in thousands. A fix would have to look for the unit in the page heading before answering; this
-was not tried.
+in a table heading. The model even wrote "EUR 59,245 million, no adjustment needed" in its reasoning
+and then returned 59,245,000. Two changes fixed it (`answer.py`):
+
+- `unit_hints`: phrases such as "($ in millions)" or "€ million" found on a page are listed at the top
+  of that page in the context.
+- `reconcile_units`: if an amount with a unit in the model's own reasoning has exactly the digits of
+  the final number but another scale, the quoted amount times its unit is used instead. A final
+  number that matches the text, or shares no digits with it, is left alone.
+
+On the 12-company test: before 11 disagreements, with the million example 8, with both changes 0
+(21 agree, 15 could not be checked). This test compares the answer with the model's own quote, the
+same quote that `reconcile_units` uses, so it shows consistency, not independent correctness. The
+values do match the real figures for RWE (EUR 59.2 billion) and Empire (CAD 16.6 billion). On the
+benchmark (`full-100-final`): total 118.4 against 119.2 and 119.4 before. The 8 comparison questions
+are now all correct (6 of 8 before). The drop is in answers that are not about units (a few
+true/false answers flipped between runs), which is the run-to-run noise measured earlier (about 1.4).
+
+**Citation check** (`uv run python -m rag_demo.grounding --run NAME`, no LLM, no cost). A number
+must appear on a cited page (same significant digits, scale ignored) and a name must appear in the
+text of a cited page. Of the 100 answers of `full-100-final`, 26 can be checked (the others are
+N/A, true/false, or cite nothing). 19 are grounded and 11 of those are right; 7 are not grounded and
+5 of those are right. The check does not separate right from wrong answers here, and comparison
+answers fail it because the company name is not on the cited page. It is a debugging aid, not a filter.
 
 Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 

@@ -1,13 +1,18 @@
-"""Check answers for unsupported claims with RAGAS Faithfulness.
+"""Check answers with RAGAS Faithfulness and Answer Relevancy (response relevancy).
 
 The organizers' scores (evaluate.py) say whether an answer matches the gold answer. They cannot
 say whether the explanation behind it is backed by the report. RAGAS Faithfulness does that:
 an evaluator LLM splits the response into claims and checks each claim against the retrieved
 pages. Score = supported claims / all claims, from 0 to 1.
 
-Why only this RAGAS metric: our questions have gold answers and gold pages, so answer
+RAGAS Answer Relevancy asks an LLM to write questions that the response would answer, and
+compares them with the real question by embedding similarity (0 to 1). A response that drifts
+off topic or dodges the question scores low. Our responses are short (a reasoning summary and a
+number), so this metric mostly shows whether the summary addresses the question asked.
+
+Why only these two RAGAS metrics: our questions have gold answers and gold pages, so answer
 correctness and retrieval are scored exactly by evaluate.py without an LLM judge. Faithfulness
-is the one thing rules cannot check.
+and relevancy are the two things rules cannot check.
 
 Input is a run saved by evaluate.py, so the pipeline is not run again:
     response            reasoning summary + final answer
@@ -28,8 +33,9 @@ import asyncio  # noqa: E402
 import json  # noqa: E402
 
 from openai import AsyncOpenAI  # noqa: E402
+from ragas.embeddings.base import embedding_factory  # noqa: E402
 from ragas.llms import llm_factory  # noqa: E402
-from ragas.metrics.collections import Faithfulness  # noqa: E402
+from ragas.metrics.collections import AnswerRelevancy, Faithfulness  # noqa: E402
 
 from rag_demo.config import get_settings  # noqa: E402
 from rag_demo.paths import CLEAN_DIR, RUNS_DIR  # noqa: E402
@@ -59,19 +65,32 @@ def sample(answer: dict, sha1: str) -> dict | None:
     }
 
 
-async def score_all(samples: list[dict]) -> list[float | None]:
+async def score_all(samples: list[dict]) -> list[dict[str, float | None]]:
     settings = get_settings()
     client = AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value())
-    metric = Faithfulness(llm=llm_factory(settings.llm_model, client=client))
+    llm = llm_factory(settings.llm_model, client=client)
+    faithfulness = Faithfulness(llm=llm)
+    relevancy = AnswerRelevancy(
+        llm=llm,
+        embeddings=embedding_factory("openai", model=settings.embedding_model, client=client),
+    )
     limit = asyncio.Semaphore(CONCURRENCY)
 
-    async def one(s: dict) -> float | None:
+    async def one(s: dict) -> dict[str, float | None]:
         async with limit:
+            scores: dict[str, float | None] = {}
             try:
-                return (await metric.ascore(**s)).value
+                scores["faithfulness"] = (await faithfulness.ascore(**s)).value
             except Exception as exc:  # one failed judgment should not stop the run
-                print(f"  failed: {s['user_input'][:60]}... ({type(exc).__name__})")
-                return None
+                print(f"  faithfulness failed: {s['user_input'][:60]}... ({type(exc).__name__})")
+                scores["faithfulness"] = None
+            try:
+                answer = {"user_input": s["user_input"], "response": s["response"]}
+                scores["answer_relevancy"] = (await relevancy.ascore(**answer)).value
+            except Exception as exc:
+                print(f"  relevancy failed: {s['user_input'][:60]}... ({type(exc).__name__})")
+                scores["answer_relevancy"] = None
+            return scores
 
     return await asyncio.gather(*(one(s) for s in samples))
 
@@ -110,16 +129,20 @@ def main() -> None:
     rows = []
     for (a, _), score in zip(to_score, scores):
         correct = a["score"]["value"] == 1.0
-        rows.append({"question": a["question"], "value": a["value"], "correct": correct,
-                     "faithfulness": score})  # fmt: skip
-        shown = "  -  " if score is None else f"{score:.2f}"
+        rows.append({"question": a["question"], "value": a["value"], "correct": correct, **score})
+        shown = {k: "  -  " if v is None else f"{v:.2f}" for k, v in score.items()}
+        verdict = "right" if correct else "WRONG"
         print(
-            f"{shown}  {'right' if correct else 'WRONG'}  "
-            f"{a['value']!r:24.24}  {a['question'][:56]}"
+            f"{shown['faithfulness']} {shown['answer_relevancy']}  {verdict}  "
+            f"{a['value']!r:24.24}  {a['question'][:50]}"
         )
 
-    valid = [r["faithfulness"] for r in rows if r["faithfulness"] is not None]
-    mean = sum(valid) / len(valid) if valid else None
+    def mean_of(key: str) -> tuple[list[float], float | None]:
+        valid = [r[key] for r in rows if r[key] is not None]
+        return valid, (sum(valid) / len(valid) if valid else None)
+
+    valid, mean = mean_of("faithfulness")
+    relevancy_valid, relevancy_mean = mean_of("answer_relevancy")
     summary = {
         "run": name,
         "evaluator_model": get_settings().llm_model,
@@ -127,6 +150,8 @@ def main() -> None:
         "skipped_na": len(pairs) - len(to_score),
         "faithfulness_mean": round(mean, 3) if mean is not None else None,
         "fully_supported": sum(1 for v in valid if v == 1.0),
+        "answer_relevancy_mean": round(relevancy_mean, 3) if relevancy_mean is not None else None,
+        "answer_relevancy_scored": len(relevancy_valid),
         "answers": rows,
     }
     out = RUNS_DIR / f"{name}.ragas.json"
@@ -136,6 +161,8 @@ def main() -> None:
             f"faithfulness mean {mean:.2f}, "
             f"fully supported {summary['fully_supported']}/{len(valid)}"
         )
+    if relevancy_mean is not None:
+        print(f"answer relevancy mean {relevancy_mean:.2f} over {len(relevancy_valid)} answers")
     print(f"-> {out}")
 
 
