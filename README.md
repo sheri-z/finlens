@@ -130,6 +130,23 @@ N/A, true/false, or cite nothing). 19 are grounded and 11 of those are right; 7 
 5 of those are right. The check does not separate right from wrong answers here, and comparison
 answers fail it because the company name is not on the cited page. It is a debugging aid, not a filter.
 
+### After the reranking batch change
+Reranking now sends 4 pages per request instead of 2 (`RERANK_BATCH`, details in
+[docs/improvements.md](docs/improvements.md)). Three full runs of the 100 questions:
+
+| Measure | Before (3 runs: 118.4, 119.2, 119.4) | After (3 runs: 125.5, 123.9, 123.3) | Ilya's submission |
+|---|---|---|---|
+| Total (organizers' rules) | about 119 / 150 | **124.2 / 150** (mean) | 123.73 / 150 |
+| Hit@1 / Hit@10 / MRR | 0.56 / 0.81 / 0.67 | 0.65 / 0.81 / 0.72 | n/a |
+| Tokens per question | 51,600 | 36,900 | n/a |
+| Cost of the 100 questions | $0.90 | $0.64 | n/a |
+| Latency p50 / p95 | 12.3 s / 16.4 s | 11.4 s / 14.5 s | n/a |
+
+The 8 comparison questions are 24 of 24 right in 3 runs, since companies whose report currency
+differs from the question are no longer asked. The difference between the two sets of runs is
+larger than the run-to-run spread of about 1.4, but the "before" runs also differ in smaller ways
+(a few other changes were made in between), so the batch size is the main change, not the only one.
+
 Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
 
 Per request (4 requests at a time): latency p50 11.3 s, p95 14.6 s; tokens mean 40,079, p95 58,732; cost $0.64 for the 92 questions.

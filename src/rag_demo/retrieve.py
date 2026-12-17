@@ -33,7 +33,7 @@ from rag_demo.telemetry import record_usage, timed
 
 SAMPLE_CHUNKS = 30  # chunks taken from vector search before reranking
 TOP_PAGES = 10  # pages returned after reranking
-RERANK_BATCH = 2  # pages per reranking request (the original code's default)
+RERANK_BATCH = 4  # pages per reranking request (the original used 2, see docs/improvements.md)
 LLM_WEIGHT = 0.7
 RERANK_WORKERS = 8
 

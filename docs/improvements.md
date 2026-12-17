@@ -1,7 +1,7 @@
 # What could be improved
 
-Based on the last full run (`full-100-final`: 100 questions, gpt-4o-mini, total 118.4 of 150,
-Ilya's submission 123.7). Each point says what the data shows and what to try. None of the
+Section 1 is based on the run `full-100-final` (100 questions, gpt-4o-mini, total 118.4 of 150,
+Ilya's submission 123.7), before the reranking change in section 2. Each point says what the data shows and what to try. None of the
 proposed changes has been tried unless stated.
 
 ## 1. Where the answers go wrong
@@ -42,13 +42,30 @@ so only about 17 number questions test real extraction), **names (lists) 3.25 of
 
 ## 2. Cost and latency
 
-Per question (mean of 100): 51,600 tokens and 12.6 s. **Reranking takes 75% of the tokens (38,500) and
-8.5 s.** Answer generation is 13,000 tokens and 7.6 s. Ideas, in order of effort:
+Before: 51,600 tokens and 12.6 s per question, of which reranking took 38,500 tokens and 8.5 s.
+Each reranking request held 2 pages (`RERANK_BATCH`), so the 25 pages of a typical question needed
+12 calls that all repeat the long instruction.
 
-- Rerank in larger batches. Now each request holds 2 pages (`RERANK_BATCH`), so the 25 pages of a typical
-  question need 12 calls that all repeat the long instruction. Measure Hit@10 with batches of 4 or 5.
-- Skip reranking when the best vector score is clearly ahead, or rerank only the top 15 pages.
-- Cache by question: the benchmark questions repeat the same template.
+**Done: batches of 4 pages.** `scripts/rerank_batch_experiment.py` ran retrieval only on the 41
+questions with gold pages (2 runs each, 4 workers):
+
+| Batch | Hit@1 | Hit@10 | MRR | Tokens per question | Seconds |
+|---|---|---|---|---|---|
+| 2 (before) | 0.585, 0.561 | 0.780, 0.780 | 0.675, 0.663 | 29,900 | 6.2-6.7 |
+| 4 | 0.634, 0.683 | 0.805, 0.805 | 0.707, 0.736 | 25,500 | 5.7-6.4 |
+| 6 | 0.683, 0.707 | 0.805, 0.805 | 0.728, 0.743 | 24,000 | 7.2-7.7 |
+| 8 | 0.659 | 0.805 | 0.724 | 23,200 | 8.4 |
+| 12 | 0.683 | 0.805 | 0.732 | 22,400 | 10.8 |
+
+Larger batches rank better here (the model sees more candidates side by side) and cost less, but
+they use fewer parallel calls, so time grows from batch 6 on. Batch 4 is the cheapest choice that
+is not slower. End to end, three full runs of the 100 questions with batch 4: total 125.5, 123.9
+and 123.3 (mean 124.2), against 118.4, 119.2 and 119.4 with batch 2. Tokens per question fell from
+51,600 to 36,900 and the cost of the 100 questions from $0.90 to $0.64. The mean is now about
+equal to Ilya's submission (123.7).
+
+Not done: skip reranking when the best vector score is far ahead, or rerank only the top 15
+pages; cache answers by question.
 
 ## 3. Retrieval
 
@@ -107,6 +124,6 @@ Per question (mean of 100): 51,600 tokens and 12.6 s. **Reranking takes 75% of t
 ## 8. Order I would work in
 
 1. `names` questions: 5.75 points are lost there, but only with a better query for "appointed / resigned" and a stricter prompt, and the 9 questions are too few to measure a gain.
-2. Larger rerank batches (cost and latency).
+2. ~~Larger rerank batches~~ done (batch 4).
 3. Stronger answer model, measured with `--repeat 3`.
 4. N/A second pass.
