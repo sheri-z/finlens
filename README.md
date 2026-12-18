@@ -199,7 +199,7 @@ working. `RAG_DATA_DIR` sets the data directory (relative paths start at the pro
 RAG_DATA_DIR=data/erc2_full uv run python -m rag_demo.download --all --pdf-source pdfs
 ```
 `--pdf-source` copies (and verifies) PDFs you already have instead of downloading them. This gives 92
-single-company questions; the 8 comparison questions that name several companies are skipped for now.
+single-company questions and 8 comparison questions that name five companies each (100 in total).
 
 The 5 companies have the most single-company questions among the 100 competition reports.
 6 of the 17 gold answers are N/A, which tests whether the system makes up answers.
