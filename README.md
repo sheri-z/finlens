@@ -12,7 +12,7 @@ LangGraph workflow and a web-search fallback over MCP. It runs on Google Cloud R
 
 **Current result** (all 100 questions, gpt-4o-mini, mean of 3 runs): total score 124.2 of 150, the winner's
 submission scores 123.7. 37,000 tokens, about $0.0064 and 11 s per question. Details in
-[Results](#after-the-reranking-batch-change), what to improve in [docs/improvements.md](docs/improvements.md).
+[Results](#results), what to improve in [docs/improvements.md](docs/improvements.md).
 
 Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 [hybrid retrieval experiment](docs/hybrid-retrieval-experiment.md), [deployment](docs/deployment.md),
@@ -33,7 +33,6 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 - [x] Hybrid retrieval (BM25 + RRF): built and measured, off by default
 - [x] Update one report without a rebuild (`update`, `/reload`)
 - [x] Docker image and deployment to Google Cloud Run with a monthly spend cap
-- [ ] Temporary public link from a personal computer (instructions in `docs/public-link.md`)
 - [ ] Dify version for comparison
 ## Round 2: requirements and status
 
@@ -41,9 +40,9 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 |---|---|---|
 | 1 | FastAPI for the RAG, tested with Postman | Done: 16 requests, 56 assertions (run with Newman against the current code; includes usage, `/reload` and a comparison question) |
 | 2 | Present the PDF parsing method and chunking | Done: [docs/parsing-and-chunking.md](docs/parsing-and-chunking.md) (Docling, OCR for broken text layers, cleaning, 300/50 chunks, numbers from the 100 reports). The chunk size was not tuned |
-| 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved (others are dropped), and `rag_demo.grounding` checks that a number or name appears on a cited page. On the final run only 26 of 100 answers can be checked this way, and the check does not tell right from wrong answers (see below) |
+| 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved, and `rag_demo.grounding` checks that the answer appears on a cited page. The check does not separate right from wrong answers, see Results |
 | 4 | Structured output (Pydantic) | Done |
-| 5 | Hybrid retrieval | Done, off by default: BM25 + vector merged with RRF (`HYBRID_SEARCH=true` or `--hybrid`). The first version scored lower (Hit@10 0.81 to 0.73). The cause was a BM25 query full of the company name and the question template. With a cleaned query, retrieval is equal or slightly better (Hit@10 0.83) but the final score did not improve (111.5 against 114.9 and 116.3). Details: [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
+| 5 | Hybrid retrieval | Done, off by default (`HYBRID_SEARCH=true` or `--hybrid`): BM25 + vector merged with RRF. It did not improve the score, see [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
@@ -57,7 +56,7 @@ Evaluation, in detail:
 | Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
-| Compare with the golden dataset using `evaluation.py` | Export done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py`. On the 5-report run (17 of its 100 questions): 8 fully correct, 15 values match, 8 page sets match. On the 100-report knowledge base (all 100 questions): 47 fully correct, 82 values match, 47 page sets match |
+| Compare with the golden dataset using `evaluation.py` | Done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py` (47 of 100 fully correct) |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
 100 answers and page lists are identical to the competition winner's submission, so it is a system output,
@@ -65,108 +64,54 @@ not a human-checked answer key. Against the organizers' manually proofread answe
 R 83.8/100, total 123.73/150. Scoring a system against it measures similarity to that submission, so results
 are also reported against the organizers' answers.
 
-### First run on the 100-report knowledge base (92 questions, before later changes)
-Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions (the 8 comparison questions are in the next table).
+### Results
+All 100 questions, gpt-4o-mini, three full runs after the last change (`RERANK_BATCH` 4):
 
 | Measure | Ours | Ilya's submission |
 |---|---|---|
-| G (answers) | 74.0 / 92 | 74.83 / 92 |
-| R (references) | 84.55 / 92 | 83.8 / 92 |
-| Total (organizers' rules) | 116.28 / 138 | 116.73 / 138 |
-| `evaluation.py`, fully correct | 47 of 92 answered | n/a |
-
-Retrieval (41 questions with gold pages): Hit@1 0.58, Hit@10 0.81, MRR 0.69. Of the wrong answers, 7 come from retrieval and 11 from generation.
-
-### All 100 questions, with the comparison questions (before the reranking change)
-Run `full-100`: the same settings, plus the 8 questions that compare five companies. These are
-answered as in the original approach (`rag_demo.compare`): the question is split by a regular
-expression into one question per company, each is answered from its own report in parallel,
-and the lowest or highest number is picked in Python. A company whose answer is N/A (missing,
-or in another currency than asked) is left out, as the question says.
-
-| Measure | Ours | Ilya's submission |
-|---|---|---|
-| G (answers) | 77.0 / 100 | 81.83 / 100 |
-| R (references) | 84.4 / 100 | 83.8 / 100 |
-| Total (organizers' rules) | 119.2 / 150 | 123.73 / 150 |
+| Total (organizers' rules) | **124.2 / 150** (125.5, 123.9, 123.3) | 123.73 / 150 |
 | `evaluation.py`, fully correct | 47 of 100 | n/a |
+| Hit@1 / Hit@10 / MRR (41 questions with gold pages) | 0.65 / 0.81 / 0.72 | n/a |
+| Tokens, cost, latency per question | 36,900, $0.0064, p50 11.4 s / p95 14.5 s | n/a |
 
-Of the 8 comparison questions, 6 name the right company. The 2 wrong ones come from a wrong
-number for one company, not from the comparison: Poste Italiane's revenue was returned as
-10,053,000 and RWE's total assets as 59,245, and both reports state the figures in millions
-(the unit was not applied). All 8 get 0 for references: the pages cited for the right company are
-not among the gold pages, which list pages in all five reports. These questions have no retrieval metrics.
+How the score got there (one run each unless noted; the same code scores about 1.4 points apart
+from run to run):
 
-**Unit errors.** `scripts/unit_experiment.py` asks for "Total assets" of 12 companies that report
-in millions, 3 times each, and compares the final number with the amount (with its unit) that the
-model quotes in its own summary. Before: 11 of 36 answers disagreed (8 agreed, 17 could not be
-checked). An example for millions was added to the number prompt (`prompts.py`). After: 8 disagree,
-13 agree. RWE and Empire Company are still wrong in every run (RWE 59,245 million came back as
-59,245,000). On the benchmark the change made no difference (total 119.2 before, 119.4 after,
-6 of 8 comparison questions right in both), so it is a small improvement that the 100 questions
-cannot show.
+| Change | Total / 150 |
+|---|---|
+| First run on all 100 questions (comparison questions added) | 119.2 |
+| Example for numbers in millions in the number prompt | 119.4 |
+| Unit hints and unit reconciliation | 118.4 |
+| 4 pages per reranking request, currency pre-filter for comparisons (3 runs) | 123.3 to 125.5 |
+| Hybrid search switched on (92 questions, 112.9 of 138 against 116.3), not kept | lower |
 
-Why RWE and Empire were wrong: the unit is not next to the figure. RWE's balance sheet row reads
-`Total assets | 59,245 | 38,113` and Empire's `Total assets | $ 16,593.6`, and "in millions" is only
-in a table heading. The model even wrote "EUR 59,245 million, no adjustment needed" in its reasoning
-and then returned 59,245,000. Two changes fixed it (`answer.py`):
+**Comparison questions** (8 of the 100, five companies each, `rag_demo.compare`): the question is split
+by a regular expression into one question per company, each is answered from its own report in
+parallel, and the lowest or highest number is picked in Python. A company is left out when its report
+is in another currency than the question asks for, or when its answer is N/A. 24 of 24 right in 3 runs.
+They get 0 for references, because the gold pages are spread over all five reports.
 
-- `unit_hints`: phrases such as "($ in millions)" or "€ million" found on a page are listed at the top
-  of that page in the context.
-- `reconcile_units`: if an amount with a unit in the model's own reasoning has exactly the digits of
-  the final number but another scale, the quoted amount times its unit is used instead. A final
-  number that matches the text, or shares no digits with it, is left alone.
+**Unit errors.** A table heading often states "in millions" far from the figure, and the model read
+`Total assets | 59,245` as thousands even though its own reasoning said "EUR 59,245 million". Two
+changes in `answer.py` fix it: `unit_hints` lists phrases such as "($ in millions)" at the top of a
+page, and `reconcile_units` corrects a final number whose digits match an amount the model quoted
+with a unit but whose scale differs. On 12 companies that report in millions (3 questions each,
+`scripts/unit_experiment.py`) the number of answers that disagreed with the model's own quote fell
+from 11 to 0. That test and the fix use the same quote, so it shows consistency, not independent
+correctness; the values do match the real figures. The benchmark score did not move because of it.
 
-On the 12-company test: before 11 disagreements, with the million example 8, with both changes 0
-(21 agree, 15 could not be checked). This test compares the answer with the model's own quote, the
-same quote that `reconcile_units` uses, so it shows consistency, not independent correctness. The
-values do match the real figures for RWE (EUR 59.2 billion) and Empire (CAD 16.6 billion). On the
-benchmark (`full-100-final`): total 118.4 against 119.2 and 119.4 before. The 8 comparison questions
-are now all correct (6 of 8 before). The drop is in answers that are not about units (a few
-true/false answers flipped between runs), which is the run-to-run noise measured earlier (about 1.4).
+**RAGAS** (45 answers; N/A and comparison answers skipped): Faithfulness 0.74, Answer Relevancy 0.75.
+Faithfulness separates right from wrong answers a little (0.78 against 0.67), relevancy hardly at all.
+**Citation check** (`python -m rag_demo.grounding --run NAME`, no LLM): a number or name must appear on
+a cited page. Only 26 of 100 answers can be checked, and the check does not tell right from wrong, so it
+is a debugging aid, not a filter.
 
-**RAGAS on the 100-report run** (`full-100-final`, evaluator `gpt-4o-mini`; 45 answers scored, 47 N/A
-answers and the 8 comparison answers skipped): Faithfulness 0.74 (16 of 45 fully supported),
-Answer Relevancy 0.75. Right answers score 0.78 and 0.76, wrong ones 0.67 and 0.73, so faithfulness
-separates them a little and relevancy hardly at all. The 5-report run measured earlier gave a
-Faithfulness of 0.79. Relevancy is a weak signal here because the response is a short summary plus a
-number, and the metric works by regenerating questions from the response.
-
-**Citation check** (`uv run python -m rag_demo.grounding --run NAME`, no LLM, no cost). A number
-must appear on a cited page (same significant digits, scale ignored) and a name must appear in the
-text of a cited page. Of the 100 answers of `full-100-final`, 26 can be checked (the others are
-N/A, true/false, or cite nothing). 19 are grounded and 11 of those are right; 7 are not grounded and
-5 of those are right. The check does not separate right from wrong answers here, and comparison
-answers fail it because the company name is not on the cited page. It is a debugging aid, not a filter.
-
-### After the reranking batch change
-Reranking now sends 4 pages per request instead of 2 (`RERANK_BATCH`, details in
-[docs/improvements.md](docs/improvements.md)). Three full runs of the 100 questions:
-
-| Measure | Before (3 runs: 118.4, 119.2, 119.4) | After (3 runs: 125.5, 123.9, 123.3) | Ilya's submission |
-|---|---|---|---|
-| Total (organizers' rules) | about 119 / 150 | **124.2 / 150** (mean) | 123.73 / 150 |
-| Hit@1 / Hit@10 / MRR | 0.56 / 0.81 / 0.67 | 0.65 / 0.81 / 0.72 | n/a |
-| Tokens per question | 51,600 | 36,900 | n/a |
-| Cost of the 100 questions | $0.90 | $0.64 | n/a |
-| Latency p50 / p95 | 12.3 s / 16.4 s | 11.4 s / 14.5 s | n/a |
-
-The 8 comparison questions are 24 of 24 right in 3 runs, since companies whose report currency
-differs from the question are no longer asked. The difference between the two sets of runs is
-larger than the run-to-run spread of about 1.4, but the "before" runs also differ in smaller ways
-(a few other changes were made in between), so the batch size is the main change, not the only one.
-
-Hybrid search (`full-hybrid`) scored lower on the same questions: Hit@10 0.73, MRR 0.62, total 112.88/138. Each configuration was run once and answers vary between runs, but the retrieval metrics do not depend on the answer model.
-
-Per request (4 requests at a time): latency p50 11.3 s, p95 14.6 s; tokens mean 40,079, p95 58,732; cost $0.64 for the 92 questions.
-
-Knowledge base build (14,454 pages, 100 reports, 58,758 chunks): parse 12,503 s (Docling, CPU, ran at low priority next to other work), clean 2,188 s (one 81 MB report took about 25 minutes), tag 145 s, ingest 716 s (12.0 M embedding tokens, $0.24).
-
-Routing bug found by this run: the tagger returned "Annual Report" as the name of the MongoDB report, so 74 of 92 questions matched two companies. Generic headings are now dropped from the routing names.
+**Knowledge base build** (14,454 pages, 58,758 chunks): parse 12,503 s (Docling, CPU), clean 2,188 s,
+tag 145 s, ingest 716 s (12.0 M embedding tokens, $0.24). A bug found on the way: the tagger returned
+"Annual Report" as the name of the MongoDB report, so 74 of 92 questions matched two companies; generic
+headings are now dropped from the routing names.
 
 Table serialization is left out on purpose: the original author found it slightly hurt results.
-It may come back later as an optional experiment.
-
 ## Setup
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
@@ -584,7 +529,6 @@ npx newman run postman/rag-demo.postman_collection.json --folder Examples --env-
 ```
 
 ## Temporary public link
-
-See [docs/public-link.md](docs/public-link.md): build the knowledge base, set an OpenAI budget limit,
-run the API and expose it with a Cloudflare quick tunnel. Only on a personal computer: a tunnel
-opens a path from the internet to the machine it runs on.
+An alternative to Cloud Run for a short demo: [docs/public-link.md](docs/public-link.md) shows how to
+expose the API running on a personal computer with a Cloudflare quick tunnel. It was written but never
+run. Do not use it on a company computer, because a tunnel opens a path from the internet to the machine.
