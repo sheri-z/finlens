@@ -90,6 +90,8 @@ pages; cache answers by question.
   comparison also costs less. The risk is a wrongly extracted currency: NuCana (a GBP reporter) was
   extracted as USD, which is harmless here because both differ from EUR, but a EUR reporter
   extracted as another currency would be dropped.
+  On the deployed service the first comparison question went from 200,431 tokens, $0.035 and 17.5 s
+  to 30,474 tokens, $0.0055 and 11.5 s.
 
 ## 5. Measuring
 
