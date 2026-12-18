@@ -1,31 +1,40 @@
 # rag-demo
-
-A question-answering demo over company annual reports (PDF), following the approach in
+A question-answering system over company annual reports (PDF), following the approach in
 [Ilya Rice: How I Won the Enterprise RAG Challenge](https://abdullin.com/ilya/how-to-build-best-rag/).
-
-The knowledge base is 5 annual reports from round 2 of the
-[Enterprise RAG Challenge](https://github.com/trustbit/enterprise-rag-challenge), with the organizers'
-manually proofread gold answers for 17 questions. The winner's answers from
+The knowledge base is the 100 annual reports of round 2 of the
+[Enterprise RAG Challenge](https://github.com/trustbit/enterprise-rag-challenge) (14,454 pages),
+scored against the organizers' manually proofread gold answers. The winner's answers from
 [IlyaRice/RAG-Challenge-2](https://github.com/IlyaRice/RAG-Challenge-2) (MIT) serve as a second reference.
+Pipeline: Docling parsing (OCR for broken text layers) -> cleaning -> LLM tagging -> 300-token chunks in
+one FAISS index per company -> company routing by regular expression -> vector search -> LLM reranking ->
+answer by type with page references; comparison questions are split per company. Served by FastAPI, with a
+LangGraph workflow and a web-search fallback over MCP. It runs on Google Cloud Run.
+
+**Current result** (all 100 questions, gpt-4o-mini, mean of 3 runs): total score 124.2 of 150, the winner's
+submission scores 123.7. 37,000 tokens, about $0.0064 and 11 s per question. Details in
+[Results](#after-the-reranking-batch-change), what to improve in [docs/improvements.md](docs/improvements.md).
+
+Documents: [parsing and chunking](docs/parsing-and-chunking.md),
+[hybrid retrieval experiment](docs/hybrid-retrieval-experiment.md), [deployment](docs/deployment.md),
+[what could be improved](docs/improvements.md), [temporary public link](docs/public-link.md).
 
 ## Roadmap
-
-- [x] Project skeleton
-- [x] Download dataset (5 annual reports + 17 questions with gold answers)
-- [x] Parsing: PDF -> per-page Markdown with Docling (keep page numbers and tables)
-- [x] Cleaning: inspect parse quality, regex cleanup of broken text
-- [x] Tagging: LLM-extracted document metadata, checked against `subset.csv`
-- [x] Ingestion: 300-token chunks (50 overlap), one FAISS index per company, page number in chunk metadata
-- [x] Retrieval: company routing -> vector search -> parent page -> LLM reranking
-- [x] Answering: prompt routing by answer type, structured output with CoT and page references
-- [x] Evaluation: compare against the gold answers and the winner's answers on 17 questions
+- [x] Project skeleton, download of the dataset with gold answers
+- [x] Parsing (Docling, page numbers and tables kept), OCR for broken text layers, cleaning
+- [x] Tagging: LLM-extracted metadata, company routing list
+- [x] Ingestion: 300-token chunks (50 overlap), one FAISS index per company
+- [x] Retrieval: company routing -> vector search -> parent page -> LLM reranking (4 pages per request)
+- [x] Answering by type with structured output and page references; unit hints and unit reconciliation
+- [x] Questions that compare several companies (split per company, currency pre-filter)
+- [x] Evaluation: organizers' scoring, Hit@k / MRR, RAGAS, `evaluation.py` export, tokens and latency
 - [x] LangGraph workflow, web search fallback via MCP
-- [x] FastAPI service
-- [x] Postman collection
-- [x] Build command with per-stage timing, resumable parsing, 100-report data set
-- [ ] Temporary public link (instructions in `docs/public-link.md`)
+- [x] FastAPI service, Postman collection (Newman: 16 requests, 56 assertions), request log
+- [x] Build command with per-stage timing, resumable stages, 100-report data set
+- [x] Hybrid retrieval (BM25 + RRF): built and measured, off by default
+- [x] Update one report without a rebuild (`update`, `/reload`)
+- [x] Docker image and deployment to Google Cloud Run with a monthly spend cap
+- [ ] Temporary public link from a personal computer (instructions in `docs/public-link.md`)
 - [ ] Dify version for comparison
-
 ## Round 2: requirements and status
 
 | # | Requirement | Status |
@@ -56,7 +65,7 @@ not a human-checked answer key. Against the organizers' manually proofread answe
 R 83.8/100, total 123.73/150. Scoring a system against it measures similarity to that submission, so results
 are also reported against the organizers' answers.
 
-### Results on the 100-report knowledge base
+### First run on the 100-report knowledge base (92 questions, before later changes)
 Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions (the 8 comparison questions are in the next table).
 
 | Measure | Ours | Ilya's submission |
@@ -68,7 +77,7 @@ Run `full-baseline`: gpt-4o-mini, no hybrid search, 92 single-company questions 
 
 Retrieval (41 questions with gold pages): Hit@1 0.58, Hit@10 0.81, MRR 0.69. Of the wrong answers, 7 come from retrieval and 11 from generation.
 
-### All 100 questions, with the comparison questions
+### All 100 questions, with the comparison questions (before the reranking change)
 Run `full-100`: the same settings, plus the 8 questions that compare five companies. These are
 answered as in the original approach (`rag_demo.compare`): the question is split by a regular
 expression into one question per company, each is answered from its own report in parallel,
@@ -194,7 +203,7 @@ single-company questions; the 8 comparison questions that name several companies
 
 The 5 companies have the most single-company questions among the 100 competition reports.
 6 of the 17 gold answers are N/A, which tests whether the system makes up answers.
-The 8 multi-company comparison questions are out of scope: none of them involve only these 5 companies.
+The 8 multi-company comparison questions are not part of this 5-report set: none of them involve only these 5 companies.
 
 | Company | Pages | Questions |
 |---|---|---|
@@ -518,7 +527,8 @@ API_PORT=8001 uv run python -m rag_demo.api   # if port 8000 is taken (then use 
 |---|---|---|---|
 | GET | `/health` | no | Liveness check |
 | GET | `/companies` | yes | Companies in the knowledge base |
-| POST | `/ask` | yes | `{"question": "...", "kind": null}` -> answer, source, page references or URLs, workflow trace |
+| POST | `/ask` | yes | `{"question": "...", "kind": null}` -> answer, source, page references or URLs, workflow trace, `request_id`, `usage` (tokens by stage, cost, latency by stage) |
+| POST | `/reload` | yes | Load the knowledge base from disk again after `rag_demo.update` |
 | GET | `/docs` | no | Swagger UI to try the endpoints in the browser |
 
 ```bash
@@ -533,7 +543,9 @@ Every `/ask` call costs OpenAI credits (about $0.005-0.01), so access is limited
 - At most 10 requests per minute per client IP and 200 per day in total (`RATE_LIMIT_PER_MINUTE`,
   `DAILY_REQUEST_LIMIT`). Counters live in memory and reset when the server restarts.
 - Unexpected errors return `{"detail": "internal error"}`; details go to the server log only.
-- The server listens on 127.0.0.1 only. Public access goes through a tunnel.
+- The server listens on 127.0.0.1 only (`API_HOST`). Public access goes through a tunnel, or through Cloud Run
+  (see [docs/deployment.md](docs/deployment.md)), where the container listens on 0.0.0.0 and the per-IP
+  limit uses the address of the connection.
 - Also set a monthly usage limit for the OpenAI key in the OpenAI dashboard.
 
 ## Updating the knowledge base
