@@ -111,6 +111,17 @@ tag 145 s, ingest 716 s (12.0 M embedding tokens, $0.24). A bug found on the way
 "Annual Report" as the name of the MongoDB report, so 74 of 92 questions matched two companies; generic
 headings are now dropped from the routing names.
 
+**After the move from FAISS to Milvus Lite** (same vectors, copied without new embeddings): 499 of 500 test
+searches returned the same top 30 chunks (the other one differed by a near tie, largest score difference 2.4e-7),
+and the retrieval metrics of the full run match (Hit@1 0.61 to 0.66, Hit@10 0.81, MRR 0.69 to 0.71). The total
+total score on the same questions: 119.2 and 118.3 with the Milvus code, and 122.0 with the old FAISS
+code run the same day. Runs of the old code three days earlier gave 123.3 to 125.5, so scores drifted down over
+those days. The gap between old and new code on the same day (about 3 points) is a little more than the usual
+run-to-run spread (1.4 to 2). I could not find out whether it comes from the answer model changing under the
+same name or from the code changes. The top 10 pages of a question are the same in only 38 to 43 of 100
+questions between any two runs, old or new, so the reranking is the noisy part. Further runs for this
+comparison stopped when the OpenAI spend limit was reached.
+
 Table serialization is left out on purpose: the original author found it slightly hurt results.
 ## Code structure
 ```

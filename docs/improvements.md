@@ -98,6 +98,10 @@ pages; cache answers by question.
 - A single run varies by about 1.4 points in total score (two runs of the same code). Most of the
   comparisons in this project were one run each, so a difference under about 3 points should not
   be trusted. Use `evaluate --repeat 3` for decisions.
+- The same code does not score the same on different days. Three runs of one version on one day gave 123.3 to
+  125.5; the old and the new code, run one after the other three days later, gave 122.0 (old) and 119.2 and
+  118.3 (new). The retrieval metrics were the same in all of them. When a comparison matters, run both versions
+  on the same day, three times each, and keep the run files.
 - Only 41 of the 100 questions have gold pages, and 45 have the answer N/A, which makes the
   benchmark easier to pass than real use. A small set of answerable questions written by hand
   would show more.
