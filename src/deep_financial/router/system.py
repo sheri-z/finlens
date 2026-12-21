@@ -4,6 +4,7 @@ import logging
 
 from fastapi import APIRouter, Depends
 
+from deep_financial.core.log import log_event
 from deep_financial.router.deps import require_api_key
 from deep_financial.schema import CompanyInfo
 from deep_financial.service import retrieval, routing
@@ -29,5 +30,5 @@ def reload_knowledge_base() -> dict:
     routing.clear_cache()
     retrieval.clear_caches()
     count = len(companies())  # fails here, not in the next question, if metadata.json is broken
-    logger.info("knowledge base reloaded: %d companies", count)
+    log_event(logger, logging.INFO, "reload.ok", companies=count)
     return {"companies": count}

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     api_port: int = 8000
     # 127.0.0.1 keeps the API on this computer. A container must listen on 0.0.0.0.
     api_host: str = "127.0.0.1"
+    log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR or CRITICAL
     log_file: str | None = None  # also write the request log here (rotating, 3 x 5 MB)
     log_questions: bool = False  # put the question text in the log; off: only its length
 

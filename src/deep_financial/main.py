@@ -28,7 +28,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from deep_financial.config import get_settings
-from deep_financial.core.request_log import setup_request_log
+from deep_financial.core.log import configure_logging, log_event
 from deep_financial.router import ask, system
 from deep_financial.service.routing import companies
 
@@ -37,10 +37,18 @@ logger = logging.getLogger("deep_financial.main")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup_request_log()
+    configure_logging()
     if get_settings().api_key is None:
+        log_event(logger, logging.CRITICAL, "startup.failed", reason="API_KEY is not set")
         raise RuntimeError("set API_KEY in .env before starting the API")
-    companies()  # load the routing list now, so a missing metadata.json fails at startup
+    try:
+        count = len(companies())  # a missing metadata.json fails here, not in the first request
+    except (SystemExit, Exception) as exc:
+        log_event(
+            logger, logging.CRITICAL, "startup.failed", reason="knowledge base", error=str(exc)
+        )
+        raise
+    log_event(logger, logging.INFO, "startup.ok", companies=count)
     yield
 
 
@@ -56,12 +64,11 @@ app.include_router(ask.router)
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("unhandled error on %s", request.url.path)
+    logger.error("unhandled error", exc_info=exc, extra={"fields": {"path": request.url.path}})
     return JSONResponse(status_code=500, content={"detail": "internal error"})
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
     settings = get_settings()
     uvicorn.run(app, host=settings.api_host, port=settings.api_port)
 

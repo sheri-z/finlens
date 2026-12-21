@@ -17,6 +17,7 @@ Usage:
 import argparse
 import contextvars
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
@@ -24,6 +25,7 @@ import faiss
 import numpy as np
 
 from deep_financial.config import get_openai, get_settings
+from deep_financial.core.log import log_event
 from deep_financial.core.telemetry import record_usage, timed
 from deep_financial.model.domain import RetrievedPage
 from deep_financial.paths import CLEAN_DIR, INDEX_DIR
@@ -60,6 +62,9 @@ def _bm25(sha1: str) -> BM25:
     return BM25([c["text"] for c in _chunks(sha1)])
 
 
+logger = logging.getLogger("deep_financial.retrieval")
+
+
 def clear_caches() -> None:
     """Forget loaded indexes and pages, so the next question reads the files again."""
     for loader in (_index, _chunks, _pages, _bm25):
@@ -85,6 +90,7 @@ def hybrid_search(
     fused = [i for i, _ in rrf([vector_ids, keyword_ids])][:k]
     pages = _pages(sha1)
     best: dict[int, float] = {}  # page -> best cosine among its fused chunks
+    hits: dict[int, list[int]] = {}  # page -> ids of the chunks that hit it
     order: list[int] = []  # pages in fused rank order
     for i in fused:
         page = chunks[i]["page"]
@@ -92,7 +98,8 @@ def hybrid_search(
         if page not in best:
             order.append(page)
         best[page] = max(best.get(page, -1.0), cosine)
-    return [RetrievedPage(sha1, p, pages[p], best[p]) for p in order]
+        hits.setdefault(page, []).append(i)
+    return [RetrievedPage(sha1, p, pages[p], best[p], chunk_ids=hits[p]) for p in order]
 
 
 def vector_search(
@@ -101,13 +108,15 @@ def vector_search(
     """Top-k chunks, expanded to their parent pages (best chunk score per page)."""
     scores, ids = _index(sha1).search(query_vector.reshape(1, -1), k)
     best: dict[int, float] = {}
+    hits: dict[int, list[int]] = {}  # page -> ids of the chunks that hit it
     for score, i in zip(scores[0], ids[0]):
         if i < 0:  # fewer than k chunks in the index
             continue
         page = _chunks(sha1)[i]["page"]
         best[page] = max(best.get(page, -1.0), float(score))
+        hits.setdefault(page, []).append(int(i))
     pages = _pages(sha1)
-    results = [RetrievedPage(sha1, p, pages[p], s) for p, s in best.items()]
+    results = [RetrievedPage(sha1, p, pages[p], s, chunk_ids=hits[p]) for p, s in best.items()]
     return sorted(results, key=lambda r: r.score, reverse=True)
 
 
@@ -123,6 +132,13 @@ def _rank_batch(query: str, batch: list[RetrievedPage]) -> None:
     )
     record_usage("rerank", get_settings().llm_model, response.usage)
     rankings = response.choices[0].message.parsed.block_rankings
+    log_event(
+        logger,
+        logging.DEBUG,
+        "rerank.batch",
+        pages=[p.page for p in batch],
+        scores=[r.relevance_score for r in rankings],
+    )
     by_number = {r.block_number: r for r in rankings}
     if sorted(by_number) != list(range(1, len(batch) + 1)):
         by_number = dict(enumerate(rankings, 1))  # numbers unusable, fall back to order
@@ -162,10 +178,40 @@ def retrieve(
             )
         else:
             pages = vector_search(companies[0].sha1, query_vector)
+    log_event(
+        logger,
+        logging.DEBUG,
+        "retrieve.candidates",
+        sha1=companies[0].sha1,
+        pages=[
+            {"page": p.page, "chunk_ids": p.chunk_ids, "vector": round(p.vector_score, 3)}
+            for p in pages
+        ],
+    )
     if use_rerank:
         with timed("rerank"):
             pages = rerank(question, pages)
-    return pages[:top_n]
+    top = pages[:top_n]
+    log_event(
+        logger,
+        logging.INFO,
+        "retrieve.ok",
+        company=companies[0].name,
+        sha1=companies[0].sha1,
+        candidates=len(pages),
+        reranked=use_rerank,
+        hybrid=hybrid,
+        pages=[
+            {
+                "page": p.page,
+                "chunk_ids": p.chunk_ids,
+                "vector": round(p.vector_score, 3),
+                "llm": None if p.llm_score is None else round(p.llm_score, 2),
+            }
+            for p in top
+        ],
+    )
+    return top
 
 
 def main() -> None:

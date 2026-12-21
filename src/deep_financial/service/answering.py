@@ -14,10 +14,12 @@ Usage:
 """
 
 import argparse
+import logging
 import re
 from decimal import Decimal
 
 from deep_financial.config import get_openai, get_settings
+from deep_financial.core.log import log_event
 from deep_financial.core.telemetry import record_usage, timed
 from deep_financial.model.domain import Answer, RetrievedPage
 from deep_financial.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT
@@ -110,6 +112,26 @@ def generate(question: str, kind: AnswerKind, pages: list[RetrievedPage]):
     return response.choices[0].message.parsed
 
 
+logger = logging.getLogger("deep_financial.answering")
+
+
+def build_evidence(pages: list[RetrievedPage], cited: list[int]) -> list[dict]:
+    """What the answer was based on: every page the model saw, with the chunks that found it,
+    its scores, and whether the answer cited it. A chunk id is the position of the chunk in
+    `indexes/<sha1>.chunks.json`, so a log line leads back to the text."""
+    return [
+        {
+            "sha1": p.sha1,
+            "page": p.page,
+            "chunk_ids": p.chunk_ids,
+            "vector": round(p.vector_score, 3),
+            "llm": None if p.llm_score is None else round(p.llm_score, 2),
+            "cited": p.page in cited,
+        }
+        for p in pages
+    ]
+
+
 def answer(question: str, kind: AnswerKind) -> Answer:
     """Answer from the knowledge base only (used by the evaluation)."""
     companies = route(question)
@@ -132,6 +154,20 @@ def answer(question: str, kind: AnswerKind) -> Answer:
     return answer_from_pages(question, kind, pages, companies[0].name)
 
 
+def correct_units(value, reasoning_summary: str, step_by_step_analysis: str):
+    """`reconcile_units` on the model's own reasoning, and a warning when it changed the answer."""
+    corrected = reconcile_units(value, reasoning_summary + "\n" + step_by_step_analysis)
+    if corrected != value:
+        log_event(
+            logger,
+            logging.WARNING,
+            "answer.unit_corrected",
+            model_answer=value,
+            corrected=corrected,
+        )
+    return corrected
+
+
 def answer_from_pages(
     question: str, kind: AnswerKind, pages: list[RetrievedPage], company: str
 ) -> Answer:
@@ -144,9 +180,19 @@ def answer_from_pages(
         cited = []  # N/A means no page supports an answer (as in the original)
     value = result.final_answer
     if kind == "number":
-        value = reconcile_units(
-            value, result.reasoning_summary + "\n" + result.step_by_step_analysis
-        )
+        value = correct_units(value, result.reasoning_summary, result.step_by_step_analysis)
+    dropped = [p for p in cited if p not in retrieved]
+    if dropped:
+        log_event(logger, logging.WARNING, "answer.dropped_pages", pages=dropped, company=company)
+    log_event(
+        logger,
+        logging.INFO,
+        "answer.ok",
+        company=company,
+        kind=kind,
+        is_na=value == "N/A",
+        cited_pages=[p for p in cited if p in retrieved],
+    )
     return Answer(
         question=question,
         kind=kind,
@@ -156,7 +202,8 @@ def answer_from_pages(
         step_by_step_analysis=result.step_by_step_analysis,
         company=company,
         retrieved_pages=retrieved,
-        dropped_pages=[p for p in cited if p not in retrieved],
+        dropped_pages=dropped,
+        evidence=build_evidence(pages, cited),
     )
 
 

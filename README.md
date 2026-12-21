@@ -44,7 +44,7 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 | 4 | Structured output (Pydantic) | Done |
 | 5 | Hybrid retrieval | Done, off by default (`HYBRID_SEARCH=true` or `--hybrid`): BM25 + vector merged with RRF. It did not improve the score, see [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
-| 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
+| 7 | Logging | Done: JSON lines with levels and a request id, successes logged too, chunk ids for tracing back to the text. See [Logging](#logging) |
 | 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
 | 9 | How to update information | Done: `deep_financial.pipeline.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
@@ -521,6 +521,29 @@ Every `/ask` call costs OpenAI credits (about $0.005-0.01), so access is limited
   (see [docs/deployment.md](docs/deployment.md)), where the container listens on 0.0.0.0 and the per-IP
   limit uses the address of the connection.
 - Also set a monthly usage limit for the OpenAI key in the OpenAI dashboard.
+
+## Logging
+Every line is one JSON object: `time`, `level`, `logger`, `event`, and the `request_id` of the request it belongs to,
+plus fields that depend on the event. Lines go to standard output (Cloud Run collects them) and, with `LOG_FILE`
+set, to a rotating file. `LOG_LEVEL` (default `INFO`) sets the threshold. The question text is not logged unless
+`LOG_QUESTIONS=true`, and no secret is ever a field.
+
+| Level | Meaning | Events |
+|---|---|---|
+| DEBUG | detail for finding a bug | `retrieve.candidates` (every candidate page and its chunk ids), `rerank.batch` |
+| INFO | a step succeeded | `startup.ok`, `classify.ok`, `route.ok`, `retrieve.ok`, `answer.ok`, `compare.ok`, `web_search.ok`, `reload.ok`, `ask.ok` |
+| WARNING | a problem, but the request still gets an answer | `route.fallback`, `retrieve.low_relevance`, `web_search.empty`, `answer.dropped_pages`, `answer.unit_corrected`, `auth.rejected`, `rate_limit.rejected` |
+| ERROR | one request failed | `ask.error` (with the traceback), `ask.timeout` |
+| CRITICAL | the service cannot work until someone acts | `startup.failed` (no API key, no knowledge base), `openai.unusable` (key refused, expired or no credit) |
+
+**Tracing an answer back to the text.** The `ask.ok` line has `evidence`: every page the model saw, the ids of the
+chunks that found it, the vector score, the LLM score and whether the answer cited it. A chunk id is the position of
+the chunk in `indexes/<sha1>.chunks.json`. To follow a request:
+```bash
+uv run python -m deep_financial.evaluation.trace REQUEST_ID --log logs/requests.jsonl
+```
+It prints the lines of the request and the text of the chunks behind the cited pages (`--all` for the others). The
+`request_id` is also in the response of `/ask`.
 
 ## Updating the knowledge base
 A report is identified by the SHA1 of its PDF. Every stage skips a report whose outputs are newer than its inputs, so a change only touches that report:

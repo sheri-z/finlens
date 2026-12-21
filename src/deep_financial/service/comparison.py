@@ -25,9 +25,11 @@ Usage:
 
 import argparse
 import contextvars
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from deep_financial.core.log import log_event
 from deep_financial.model.domain import Answer, Company, Comparison
 from deep_financial.service.answering import answer
 from deep_financial.service.routing import route
@@ -57,6 +59,9 @@ def sub_question(comparison: Comparison, company: str) -> str:
         f"What was the {metric} (in {comparison.currency}) for {company} "
         "according to the annual report?"
     )
+
+
+logger = logging.getLogger("deep_financial.comparison")
 
 
 def in_currency(company: Company, comparison: Comparison) -> bool:
@@ -114,6 +119,17 @@ def answer_comparison(question: str, companies: list[Company] | None = None) -> 
             )
         else:
             lines.append(f"{c.name}: {values[c.name]}")
+    log_event(
+        logger,
+        logging.INFO,
+        "compare.ok",
+        direction=comparison.direction,
+        metric=comparison.metric,
+        currency=comparison.currency,
+        winner=winner,
+        values={name: value for name, value in values.items()},
+        skipped_for_currency=[c.name for c in skipped],
+    )
     if winner is None:
         summary = f"No company has a {comparison.metric} in {comparison.currency}."
     else:
@@ -126,6 +142,11 @@ def answer_comparison(question: str, companies: list[Company] | None = None) -> 
         reasoning_summary=summary,
         step_by_step_analysis="Values per company (N/A is left out):\n" + "\n".join(lines),
         company=None,
+        evidence=[
+            {**item, "company": c.name}
+            for (c, _, _), a in zip(jobs, answers)
+            for item in a.evidence
+        ],
     )
 
 

@@ -27,6 +27,7 @@ Usage:
 
 import argparse
 import asyncio
+import logging
 import sys
 import time
 from typing import TypedDict
@@ -35,6 +36,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.graph import END, START, StateGraph
 
 from deep_financial.config import get_openai, get_settings
+from deep_financial.core.log import log_event
 from deep_financial.core.telemetry import record_usage, start_request, timed
 from deep_financial.model.domain import Answer, RetrievedPage
 from deep_financial.prompts import (
@@ -78,6 +80,9 @@ class State(TypedDict, total=False):
     usage: dict
 
 
+logger = logging.getLogger("deep_financial.workflow")
+
+
 def _trace(state: State, step: str) -> list[str]:
     return [*state.get("trace", []), step]
 
@@ -107,6 +112,7 @@ async def classify_node(state: State) -> State:
         }
     with timed("classify"):
         kind = await asyncio.to_thread(_classify, state["question"])
+    log_event(logger, logging.INFO, "classify.ok", kind=kind, detected=True)
     return {"kind": kind, "kind_detected": True, "trace": _trace(state, f"classify: {kind}")}
 
 
@@ -114,6 +120,7 @@ def route_node(state: State) -> State:
     with timed("route"):
         companies = route(state["question"])
     if not companies:
+        log_event(logger, logging.WARNING, "route.fallback", reason="no known company")
         return {
             "company": None,
             "fallback_reason": "no company from the knowledge base in the question",
@@ -122,16 +129,31 @@ def route_node(state: State) -> State:
     if len(companies) > 1:
         names = ", ".join(c.name for c in companies)
         if parse_comparison(state["question"]):
+            log_event(
+                logger,
+                logging.INFO,
+                "route.ok",
+                comparison=True,
+                companies=[c.name for c in companies],
+            )
             return {
                 "company": None,
                 "comparison": True,
                 "trace": _trace(state, f"route: comparison of {len(companies)} companies"),
             }
+        log_event(
+            logger,
+            logging.WARNING,
+            "route.fallback",
+            reason="several companies",
+            companies=[c.name for c in companies],
+        )
         return {
             "company": None,
             "fallback_reason": f"several companies ({names}), not supported yet",
             "trace": _trace(state, f"route: several companies ({names})"),
         }
+    log_event(logger, logging.INFO, "route.ok", company=companies[0].name)
     return {"company": companies[0].name, "trace": _trace(state, f"route: {companies[0].name}")}
 
 
@@ -143,6 +165,13 @@ async def retrieve_node(state: State) -> State:
         "trace": _trace(state, f"retrieve: {len(pages)} pages, best relevance {best:.1f}"),
     }
     if best < MIN_RELEVANCE:
+        log_event(
+            logger,
+            logging.WARNING,
+            "retrieve.low_relevance",
+            best=round(best, 2),
+            minimum=MIN_RELEVANCE,
+        )
         update["fallback_reason"] = f"best page relevance {best:.1f} < {MIN_RELEVANCE}"
     return update
 
@@ -172,6 +201,10 @@ async def web_search_node(state: State) -> State:
             }
         )
     results = (message.artifact or {}).get("structured_content", {}).get("result", [])
+    level = logging.INFO if results else logging.WARNING
+    log_event(
+        logger, level, "web_search.ok" if results else "web_search.empty", results=len(results)
+    )
     return {
         "web_results": results,
         "trace": _trace(state, f"web_search (MCP): {len(results)} results"),

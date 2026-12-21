@@ -3,6 +3,7 @@
 Used as FastAPI dependencies: `Depends(require_api_key)` and `Depends(rate_limit)`.
 """
 
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -13,14 +14,24 @@ from fastapi import HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 
 from deep_financial.config import get_settings
+from deep_financial.core.log import log_event
 
+logger = logging.getLogger("deep_financial.access")
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
-def require_api_key(key: Annotated[str | None, Security(api_key_header)]) -> None:
+def require_api_key(request: Request, key: Annotated[str | None, Security(api_key_header)]) -> None:
     expected = get_settings().api_key.get_secret_value()
     if not key or not secrets.compare_digest(key.encode(), expected.encode()):
+        log_event(
+            logger,
+            logging.WARNING,
+            "auth.rejected",
+            path=request.url.path,
+            key_given=bool(key),
+            ip=client_ip(request),
+        )
         raise HTTPException(status_code=401, detail="missing or invalid X-API-Key")
 
 
@@ -64,4 +75,9 @@ limiter = Limiter()
 
 
 def rate_limit(request: Request) -> None:
-    limiter.check(client_ip(request))
+    ip = client_ip(request)
+    try:
+        limiter.check(ip)
+    except HTTPException as exc:
+        log_event(logger, logging.WARNING, "rate_limit.rejected", ip=ip, reason=exc.detail)
+        raise
