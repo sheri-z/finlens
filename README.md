@@ -133,7 +133,8 @@ src/finlens/
   main.py          the FastAPI app: wires the routers, startup checks, error handler
   router/          HTTP only: parse the request, call a service, shape the response
     ask.py         POST /ask
-    system.py      GET /health, GET /companies, POST /reload, GET /reload/status
+    system.py      GET /health, GET /ready, GET /companies, POST /reload, GET /reload/status
+    reports.py     POST /reports (upload a report), DELETE /reports/{sha1}
     deps.py        API key check and request limits
   service/         the logic of answering a question
     routing.py     which company a question is about (regular expressions)
@@ -517,6 +518,8 @@ API_PORT=8001 uv run python -m finlens.main   # if port 8000 is taken (then use 
 | GET | `/companies` | yes | Companies in the knowledge base |
 | POST | `/ask` | yes | `{"question": "...", "kind": null}` -> answer, source, page references or URLs, workflow trace, `request_id`, `usage` (tokens by stage, cost, latency by stage) |
 | POST | `/reload` | yes | Load the knowledge base from disk again. With `?parse=true`: parse, clean, tag and index the reports that are new or changed on disk in the background, then reload (returns 202) |
+| POST | `/reports` | yes | Upload a PDF (form fields `file`, `name`, `currency`, `industry`, optional `replaces`): it is stored, listed and indexed in the background (202). 501 where Docling is not installed |
+| DELETE | `/reports/{sha1}` | yes | Remove a report and its vectors |
 | GET | `/reload/status` | yes | State of that background update: `idle`, `running`, `done` or `failed`, the stage, the error |
 | GET | `/docs` | no | Swagger UI to try the endpoints in the browser |
 
@@ -576,6 +579,12 @@ The API can also do the parsing. Register the report on disk, then let the runni
 uv run python -m finlens.pipeline.update add report.pdf --name "Acme Corp." --currency USD --industry Technology --no-refresh
 curl -X POST "http://127.0.0.1:8000/reload?parse=true" -H "X-API-Key: $API_KEY"   # 202, runs in the background
 curl http://127.0.0.1:8000/reload/status -H "X-API-Key: $API_KEY"                  # running, then done
+```
+A report can also be sent to the running service, without touching its disk:
+```bash
+curl -X POST http://127.0.0.1:8000/reports -H "X-API-Key: $API_KEY" \
+  -F file=@report.pdf -F name="Acme Corp." -F currency=USD -F industry=Technology
+curl -X DELETE http://127.0.0.1:8000/reports/0279901b -H "X-API-Key: $API_KEY"
 ```
 Tried on a copy of the 5-report knowledge base: the API listed 5 companies, the update took 80 s (parse 56 s, clean 7 s,
 tag 12 s, ingest 4 s), and it listed 6 companies afterwards without a restart. Parsing needs Docling, which the container

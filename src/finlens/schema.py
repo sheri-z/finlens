@@ -334,3 +334,8 @@ class UpdateStatus(BaseModel):
     finished_at: str | None
     error: str | None
     companies: int | None = Field(description="Companies in the knowledge base after the update")
+
+
+class ReportAccepted(BaseModel):
+    sha1: str = Field(description="SHA1 of the PDF, which identifies the report")
+    update: UpdateStatus

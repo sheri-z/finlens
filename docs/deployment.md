@@ -73,6 +73,31 @@ OpenAI usage (about $0.007 per question) costs more than the hosting.
 To update the knowledge base or the code, run the same `gcloud run deploy` command again.
 To remove everything: `gcloud run services delete finlens --region asia-east1`.
 
+## Updating the knowledge base of a deployed service
+
+Locally, a report is added with `POST /reports` (an upload) and the service parses, indexes and reloads
+by itself. On Cloud Run as it is deployed now this does not work, for three reasons:
+
+1. The image has no Docling (it would grow from 145 MB to several GB and need 4 to 8 GB of memory to parse),
+   so the endpoint answers 501.
+2. The data is inside the image. A report added while the service runs would be lost when the instance
+   restarts or a new one starts.
+3. Milvus Lite is a file that one process opens, so a second instance cannot share it.
+
+What works today: add the report on a computer with the full installation, run
+`python -m finlens.pipeline.update add ...`, then `scripts/package_kb.sh` and `gcloud run deploy` again.
+That is an update by deployment, not by API call.
+
+To update a deployed service by API call, three parts are needed (not built, a design):
+
+| Part | Choice | Why |
+|---|---|---|
+| Vectors | Zilliz Cloud (hosted Milvus, set `MILVUS_URI` and `MILVUS_TOKEN`) | shared by every instance, survives restarts. No code change: `vector_store.py` already takes a URI |
+| Files (PDF, cleaned pages, chunks, metadata) | a Cloud Storage bucket | the service reads them from there instead of from the image |
+| Parsing | a Cloud Run Job built from an image with Docling, started by `POST /reports` | keeps the serving image small and the heavy work off the request path |
+
+This needs a Zilliz account, a bucket and a second image, and about a day of work with tests.
+
 ## Limits to know
 
 - The rate limit and the daily cap are kept in memory per instance. `--max-instances 1` keeps

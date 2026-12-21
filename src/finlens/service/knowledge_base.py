@@ -12,17 +12,66 @@ A report is added to the disk with `finlens.pipeline.update add ... --no-refresh
 import importlib.util
 import logging
 import threading
+import uuid
 from datetime import UTC, datetime
 
 from finlens.core.log import log_event
 from finlens.model.domain import UpdateJob
+from finlens.paths import DATA_DIR
 from finlens.pipeline.ingest import ingest_all
-from finlens.pipeline.update import UpdateFailed, refresh
+from finlens.pipeline.update import (
+    UpdateFailed,
+    find_sha1,
+    refresh,
+    register,
+    unregister,
+)
 from finlens.service import retrieval, routing
 
 logger = logging.getLogger("finlens.knowledge_base")
 _job = UpdateJob()
 _lock = threading.Lock()
+
+
+class UpdateRunning(Exception):
+    """A second change was asked for while an update is still running."""
+
+
+def add_report(
+    data: bytes, name: str, currency: str, industry: str, replaces: str | None = None
+) -> str:
+    """Store an uploaded PDF, list it, and start the background update. Returns its sha1.
+
+    With `replaces` (a sha1 prefix) the older report of the same company is removed.
+    """
+    if get_status().state == "running":
+        raise UpdateRunning
+    old = find_sha1(replaces) if replaces else None  # fails early on a wrong prefix
+    uploads = DATA_DIR / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    upload = uploads / f"{uuid.uuid4().hex}.pdf"
+    upload.write_bytes(data)
+    try:
+        sha1 = register(upload, name, currency, industry)
+    finally:
+        upload.unlink(missing_ok=True)
+    if old and old != sha1:
+        unregister(old)
+    log_event(logger, logging.INFO, "report.added", sha1=sha1, name=name, replaces=old)
+    if not start_update():
+        raise UpdateRunning
+    return sha1
+
+
+def remove_report(prefix: str) -> str:
+    """Delete a report (its files and its vectors) and reload. Returns its sha1."""
+    if get_status().state == "running":
+        raise UpdateRunning
+    sha1 = find_sha1(prefix)
+    unregister(sha1)
+    reload()
+    log_event(logger, logging.INFO, "report.removed", sha1=sha1)
+    return sha1
 
 
 def reload() -> int:

@@ -17,6 +17,7 @@ dependencies = [
     "numpy>=2.5.5",
     "pymilvus[milvus_lite]>=2.6",
     "openai>=3.52.0",
+    "python-multipart>=0.0.9",
     "pydantic-settings>=2.16.3",
     "tiktoken>=0.14.0",
     "uvicorn>=0.54.0",

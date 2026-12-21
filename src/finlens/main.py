@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse
 
 from finlens.config import get_settings
 from finlens.core.log import configure_logging, log_event
-from finlens.router import ask, system
+from finlens.router import ask, reports, system
 from finlens.service.routing import companies
 
 logger = logging.getLogger("finlens.main")
@@ -60,6 +60,7 @@ app = FastAPI(
 )
 app.include_router(system.router)
 app.include_router(ask.router)
+app.include_router(reports.router)
 
 
 @app.exception_handler(Exception)

@@ -89,5 +89,5 @@ def test_find_sha1_needs_exactly_one_match(kb, tmp_path):
         update.register(pdf, name, "USD", "Technology")
     first = update.read_subset()[1][0]["sha1"]
     assert update.find_sha1(first[:10]) == first
-    with pytest.raises(SystemExit):
+    with pytest.raises(update.ReportNotFound):
         update.find_sha1("zzzz")

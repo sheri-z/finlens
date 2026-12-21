@@ -58,10 +58,14 @@ def write_subset(fields: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+class ReportNotFound(Exception):
+    """No report, or more than one, starts with the given sha1 prefix."""
+
+
 def find_sha1(prefix: str) -> str:
     matches = [r["sha1"] for r in read_subset()[1] if r["sha1"].startswith(prefix)]
     if len(matches) != 1:
-        raise SystemExit(f"'{prefix}' matches {len(matches)} reports in {SUBSET_PATH}")
+        raise ReportNotFound(f"'{prefix}' matches {len(matches)} reports in {SUBSET_PATH}")
     return matches[0]
 
 
@@ -155,7 +159,13 @@ def main() -> None:
             help="only register the change; a running API processes it on POST /reload?parse=true",
         )
     args = parser.parse_args()
+    try:
+        run_command(args)
+    except ReportNotFound as exc:
+        raise SystemExit(str(exc)) from None
 
+
+def run_command(args: argparse.Namespace) -> None:
     if args.command == "add":
         if not args.pdf.exists():
             sys.exit(f"{args.pdf} not found")
