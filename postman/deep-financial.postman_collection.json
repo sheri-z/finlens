@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "rag-demo",
-    "description": "Requests for the rag-demo HTTP API.\n\nSet the collection variables before sending:\n- base_url: http://127.0.0.1:8000 locally, or the public tunnel URL\n- api_key: the API_KEY from the server's .env (sent as X-API-Key)\n\nEach request has tests that check the status code and response shape.",
+    "name": "deep-financial",
+    "description": "Requests for the deep-financial HTTP API.\n\nSet the collection variables before sending:\n- base_url: http://127.0.0.1:8000 locally, or the public tunnel URL\n- api_key: the API_KEY from the server's .env (sent as X-API-Key)\n\nEach request has tests that check the status code and response shape.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {

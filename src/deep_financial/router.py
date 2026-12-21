@@ -11,7 +11,7 @@ Matching rules:
     - longer names win: in "AA Limited", "AA" is not counted as a separate match
 
 Usage:
-    uv run python -m rag_demo.router "Did AA Limited announce any new product launches?"
+    uv run python -m deep_financial.router "Did AA Limited announce any new product launches?"
 """
 
 import json
@@ -20,7 +20,7 @@ import sys
 from dataclasses import dataclass
 from functools import lru_cache
 
-from rag_demo.paths import METADATA_PATH
+from deep_financial.paths import METADATA_PATH
 
 SHORT_NAME_MAX = 4
 
@@ -48,7 +48,7 @@ def _compile(name: str) -> re.Pattern:
 @lru_cache
 def _patterns() -> list[_Pattern]:
     if not METADATA_PATH.exists():
-        raise SystemExit(f"{METADATA_PATH} not found; run rag_demo.tag first")
+        raise SystemExit(f"{METADATA_PATH} not found; run deep_financial.tag first")
     patterns = []
     for doc in json.loads(METADATA_PATH.read_text()):
         company = Company(

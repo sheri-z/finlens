@@ -9,15 +9,15 @@ Sources, each pinned to a fixed commit so the data never changes under us:
     trustbit/enterprise-rag-challenge   PDFs and manually proofread gold answers (organizers)
     IlyaRice/RAG-Challenge-2            company metadata (subset.csv) and the winner's answers
 
-Output in the data directory (data/erc2 by default, see rag_demo.paths):
+Output in the data directory (data/erc2 by default, see deep_financial.paths):
     pdf_reports/<sha1>.pdf     the reports, verified against the SHA-1 in the file name
     subset.csv                 organizer metadata and tags for these companies
     questions.json             questions with gold answers and gold page references
     answers_ilya.json          the winning system's answers to the same questions
 
 Usage:
-    uv run python -m rag_demo.download
-    RAG_DATA_DIR=data/erc2_full uv run python -m rag_demo.download --all --pdf-source pdfs
+    uv run python -m deep_financial.download
+    RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.download --all --pdf-source pdfs
 """
 
 import argparse
@@ -31,7 +31,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from rag_demo.paths import DATA_DIR, PDF_DIR
+from deep_financial.paths import DATA_DIR, PDF_DIR
 
 ORGANIZER_URL = (
     "https://raw.githubusercontent.com/trustbit/enterprise-rag-challenge/"

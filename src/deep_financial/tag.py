@@ -11,8 +11,8 @@ names, so those are always included.
 Output: data/erc2/metadata.json
 
 Usage:
-    uv run python -m rag_demo.tag            # keeps the metadata of reports that did not change
-    uv run python -m rag_demo.tag --force    # ask the LLM again for every report
+    uv run python -m deep_financial.tag            # keeps the metadata of reports that did not change
+    uv run python -m deep_financial.tag --force    # ask the LLM again for every report
 """
 
 import argparse
@@ -21,9 +21,9 @@ import json
 import re
 from collections import Counter
 
-from rag_demo.config import get_openai, get_settings
-from rag_demo.paths import CLEAN_DIR, DATA_DIR, METADATA_PATH, is_fresh
-from rag_demo.prompts import TAGGING_SYSTEM_PROMPT, DocumentMetadata
+from deep_financial.config import get_openai, get_settings
+from deep_financial.paths import CLEAN_DIR, DATA_DIR, METADATA_PATH, is_fresh
+from deep_financial.prompts import TAGGING_SYSTEM_PROMPT, DocumentMetadata
 
 MAX_CHARS = 15_000  # enough for cover + contents + intro, about 4k tokens
 MAX_PAGES = 8

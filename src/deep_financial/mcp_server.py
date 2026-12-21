@@ -11,8 +11,8 @@ The search backend is DuckDuckGo (no API key). Only `search()` depends on it, so
 to another provider such as Tavily means replacing that one function.
 
 Usage:
-    uv run python -m rag_demo.mcp_server                  # start the server (stdio)
-    uv run mcp dev src/rag_demo/mcp_server.py             # try it in the MCP Inspector
+    uv run python -m deep_financial.mcp_server                  # start the server (stdio)
+    uv run mcp dev src/deep_financial/mcp_server.py             # try it in the MCP Inspector
 """
 
 import logging

@@ -16,8 +16,8 @@ Every /ask call costs OpenAI credits, so the API is locked down by default:
       0.0.0.0); public access from this computer goes through a tunnel (see README)
 
 Usage:
-    uv run python -m rag_demo.api                 # http://127.0.0.1:8000/docs
-    API_PORT=8001 uv run python -m rag_demo.api   # if port 8000 is taken
+    uv run python -m deep_financial.api                 # http://127.0.0.1:8000/docs
+    API_PORT=8001 uv run python -m deep_financial.api   # if port 8000 is taken
 """
 
 import asyncio
@@ -38,14 +38,14 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
-from rag_demo import retrieve, router
-from rag_demo.config import get_settings
-from rag_demo.paths import PROJECT_ROOT
-from rag_demo.router import companies
-from rag_demo.workflow import run
+from deep_financial import retrieve, router
+from deep_financial.config import get_settings
+from deep_financial.paths import PROJECT_ROOT
+from deep_financial.router import companies
+from deep_financial.workflow import run
 
-logger = logging.getLogger("rag_demo.api")
-request_log = logging.getLogger("rag_demo.requests")  # one JSON line per request
+logger = logging.getLogger("deep_financial.api")
+request_log = logging.getLogger("deep_financial.requests")  # one JSON line per request
 
 ASK_TIMEOUT_SECONDS = 120
 
@@ -205,7 +205,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="rag-demo",
+    title="deep-financial",
     description="Question answering over 5 annual reports, with web search fallback over MCP.",
     version="0.1.0",
     lifespan=lifespan,
@@ -230,7 +230,7 @@ def list_companies() -> list[Company]:
 
 @app.post("/reload", dependencies=[Depends(require_api_key)])
 def reload_knowledge_base() -> dict:
-    """Load the knowledge base from disk again, after `rag_demo.update` changed it."""
+    """Load the knowledge base from disk again, after `deep_financial.update` changed it."""
     router.clear_cache()
     retrieve.clear_caches()
     count = len(companies())  # fails here, not in the next question, if metadata.json is broken

@@ -1,6 +1,6 @@
 import pytest
 
-from rag_demo.router import route
+from deep_financial.router import route
 
 
 @pytest.mark.usefixtures("routing_metadata")

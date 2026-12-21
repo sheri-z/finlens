@@ -20,10 +20,10 @@ pdfs/
 .vscode/
 
 # Postman desktop app workspace files (generated when the folder is opened in Postman).
-# The shared collection is postman/rag-demo.postman_collection.json.
+# The shared collection is postman/deep-financial.postman_collection.json.
 .postman/
 postman/*
-!postman/rag-demo.postman_collection.json
+!postman/deep-financial.postman_collection.json
 
 # Request logs (LOG_FILE)
 logs/

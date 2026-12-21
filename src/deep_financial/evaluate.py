@@ -25,9 +25,9 @@ Each run is saved to data/erc2/runs/<name>.json with the settings used, so diffe
 configurations can be compared later.
 
 Usage:
-    uv run python -m rag_demo.evaluate                 # saved as runs/<timestamp>.json
-    uv run python -m rag_demo.evaluate --name baseline
-    uv run python -m rag_demo.evaluate --name baseline --repeat 3   # mean, min, max
+    uv run python -m deep_financial.evaluate                 # saved as runs/<timestamp>.json
+    uv run python -m deep_financial.evaluate --name baseline
+    uv run python -m deep_financial.evaluate --name baseline --repeat 3   # mean, min, max
 """
 
 import argparse
@@ -36,11 +36,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from rag_demo import retrieve
-from rag_demo.answer import answer
-from rag_demo.config import get_settings
-from rag_demo.paths import DATA_DIR, RUNS_DIR
-from rag_demo.telemetry import start_request
+from deep_financial import retrieve
+from deep_financial.answer import answer
+from deep_financial.config import get_settings
+from deep_financial.paths import DATA_DIR, RUNS_DIR
+from deep_financial.telemetry import start_request
 
 WORKERS = 4
 

@@ -15,7 +15,7 @@ An answer that fails is not necessarily wrong (the model may combine figures fro
 the page may spell the name differently). It is a warning to look at.
 
 Usage:
-    uv run python -m rag_demo.grounding --run full-100-final
+    uv run python -m deep_financial.grounding --run full-100-final
 """
 
 import argparse
@@ -23,7 +23,7 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 
-from rag_demo.paths import CLEAN_DIR, RUNS_DIR
+from deep_financial.paths import CLEAN_DIR, RUNS_DIR
 
 NUMBER = re.compile(r"\d[\d,]*\.?\d*")
 MIN_DIGITS = 3  # shorter numbers match too many things to mean anything

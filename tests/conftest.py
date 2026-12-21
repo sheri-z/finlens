@@ -13,7 +13,7 @@ os.environ["API_KEY"] = "test-api-key"
 @pytest.fixture
 def routing_metadata(tmp_path, monkeypatch):
     """A small metadata.json for the router, independent of the real knowledge base."""
-    from rag_demo import router
+    from deep_financial import router
 
     docs = [
         {

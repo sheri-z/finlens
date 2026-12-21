@@ -12,8 +12,8 @@ Output in data/erc2/indexes/:
     <sha1>.chunks.json   [{"id", "page", "text"}]
 
 Usage:
-    uv run python -m rag_demo.ingest           # skips reports whose index is up to date
-    uv run python -m rag_demo.ingest --force   # embed everything again
+    uv run python -m deep_financial.ingest           # skips reports whose index is up to date
+    uv run python -m deep_financial.ingest --force   # embed everything again
 """
 
 import argparse
@@ -24,9 +24,9 @@ import numpy as np
 import tiktoken
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 
-from rag_demo.config import get_openai, get_settings
-from rag_demo.paths import CLEAN_DIR, INDEX_DIR, is_fresh
-from rag_demo.telemetry import record_usage
+from deep_financial.config import get_openai, get_settings
+from deep_financial.paths import CLEAN_DIR, INDEX_DIR, is_fresh
+from deep_financial.telemetry import record_usage
 
 CHUNK_TOKENS = 300
 OVERLAP_TOKENS = 50
@@ -73,7 +73,7 @@ def main() -> None:
     args = parser.parse_args()
     paths = sorted(CLEAN_DIR.glob("*.json"))
     if not paths:
-        raise SystemExit(f"nothing in {CLEAN_DIR}; run rag_demo.clean first")
+        raise SystemExit(f"nothing in {CLEAN_DIR}; run deep_financial.clean first")
     INDEX_DIR.mkdir(parents=True, exist_ok=True)
 
     total_tokens = 0

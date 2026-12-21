@@ -12,10 +12,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from rag_demo import retrieve
-from rag_demo.evaluate import retrieval_score
-from rag_demo.paths import DATA_DIR
-from rag_demo.telemetry import start_request
+from deep_financial import retrieve
+from deep_financial.evaluate import retrieval_score
+from deep_financial.paths import DATA_DIR
+from deep_financial.telemetry import start_request
 
 questions = [
     q

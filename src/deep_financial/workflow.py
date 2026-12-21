@@ -19,9 +19,9 @@ Web search goes through our own MCP server (mcp_server.py), started as a subproc
 via langchain-mcp-adapters, the same way any MCP client would call it.
 
 Usage:
-    uv run python -m rag_demo.workflow "What was Apple's revenue in fiscal 2022?"
-    uv run python -m rag_demo.workflow --kind number "..."   # skip classification
-    uv run python -m rag_demo.workflow --mermaid      # print the graph as a Mermaid diagram
+    uv run python -m deep_financial.workflow "What was Apple's revenue in fiscal 2022?"
+    uv run python -m deep_financial.workflow --kind number "..."   # skip classification
+    uv run python -m deep_financial.workflow --mermaid      # print the graph as a Mermaid diagram
 """
 
 import argparse
@@ -33,10 +33,10 @@ from typing import TypedDict
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.graph import END, START, StateGraph
 
-from rag_demo.answer import Answer, answer_from_pages
-from rag_demo.compare import answer_comparison, parse_comparison
-from rag_demo.config import get_openai, get_settings
-from rag_demo.prompts import (
+from deep_financial.answer import Answer, answer_from_pages
+from deep_financial.compare import answer_comparison, parse_comparison
+from deep_financial.config import get_openai, get_settings
+from deep_financial.prompts import (
     ANSWER_PROMPTS,
     CLASSIFY_SYSTEM_PROMPT,
     WEB_ANSWER_INSTRUCTION,
@@ -45,9 +45,9 @@ from rag_demo.prompts import (
     AnswerKind,
     QuestionKind,
 )
-from rag_demo.retrieve import RetrievedPage, retrieve
-from rag_demo.router import route
-from rag_demo.telemetry import record_usage, start_request, timed
+from deep_financial.retrieve import RetrievedPage, retrieve
+from deep_financial.router import route
+from deep_financial.telemetry import record_usage, start_request, timed
 
 # Reranking scale: 0.3 = "slightly relevant". On the 17 test questions the best page always scores
 # at least 0.4, including questions about metrics the report does not contain, so a higher
@@ -58,7 +58,7 @@ WEB_RESULTS = 5
 MCP_SERVERS = {
     "web": {
         "command": sys.executable,
-        "args": ["-m", "rag_demo.mcp_server"],
+        "args": ["-m", "deep_financial.mcp_server"],
         "transport": "stdio",
     }
 }

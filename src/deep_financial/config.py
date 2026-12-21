@@ -6,7 +6,7 @@ from openai import OpenAI
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from rag_demo.paths import PROJECT_ROOT
+from deep_financial.paths import PROJECT_ROOT
 
 
 class Settings(BaseSettings):

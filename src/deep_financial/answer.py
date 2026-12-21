@@ -9,7 +9,7 @@ saw are dropped. (The original also padded references to at least 2 pages, a sco
 tactic for the competition, which is left out here.)
 
 Usage:
-    uv run python -m rag_demo.answer --kind boolean "Did AA Limited announce new product launches?"
+    uv run python -m deep_financial.answer --kind boolean "Did AA Limited announce new product launches?"
 """
 
 import argparse
@@ -17,11 +17,11 @@ import re
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 
-from rag_demo.config import get_openai, get_settings
-from rag_demo.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT, AnswerKind
-from rag_demo.retrieve import RetrievedPage, retrieve
-from rag_demo.router import route
-from rag_demo.telemetry import record_usage, timed
+from deep_financial.config import get_openai, get_settings
+from deep_financial.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT, AnswerKind
+from deep_financial.retrieve import RetrievedPage, retrieve
+from deep_financial.router import route
+from deep_financial.telemetry import record_usage, timed
 
 
 @dataclass
@@ -131,7 +131,7 @@ def answer(question: str, kind: AnswerKind) -> Answer:
     """Answer from the knowledge base only (used by the evaluation)."""
     companies = route(question)
     if len(companies) > 1:
-        from rag_demo.compare import answer_comparison, parse_comparison  # avoids a cycle
+        from deep_financial.compare import answer_comparison, parse_comparison  # avoids a cycle
 
         if parse_comparison(question):
             return answer_comparison(question, companies)

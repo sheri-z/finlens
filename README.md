@@ -1,4 +1,4 @@
-# rag-demo
+# Deep Financial
 A question-answering system over company annual reports (PDF), following the approach in
 [Ilya Rice: How I Won the Enterprise RAG Challenge](https://abdullin.com/ilya/how-to-build-best-rag/).
 The knowledge base is the 100 annual reports of round 2 of the
@@ -40,23 +40,23 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 |---|---|---|
 | 1 | FastAPI for the RAG, tested with Postman | Done: 16 requests, 56 assertions (run with Newman against the current code; includes usage, `/reload` and a comparison question) |
 | 2 | Present the PDF parsing method and chunking | Done: [docs/parsing-and-chunking.md](docs/parsing-and-chunking.md) (Docling, OCR for broken text layers, cleaning, 300/50 chunks, numbers from the 100 reports). The chunk size was not tuned |
-| 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved, and `rag_demo.grounding` checks that the answer appears on a cited page. The check does not separate right from wrong answers, see Results |
+| 3 | Strict prompt with citations | Done, with limits: cited pages must have been retrieved, and `deep_financial.grounding` checks that the answer appears on a cited page. The check does not separate right from wrong answers, see Results |
 | 4 | Structured output (Pydantic) | Done |
 | 5 | Hybrid retrieval | Done, off by default (`HYBRID_SEARCH=true` or `--hybrid`): BM25 + vector merged with RRF. It did not improve the score, see [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
 | 7 | Logging | Done: `request_id` in every `/ask` response, one JSON line per request in `logs/requests.jsonl` (status, kind, source, stage latency, tokens, cost). Question text is only logged with `LOG_QUESTIONS=true` |
 | 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
-| 9 | How to update information | Done: `rag_demo.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
+| 9 | How to update information | Done: `deep_financial.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
 Evaluation, in detail:
 
 | Item | Status |
 |---|---|
 | RAGAS or several metrics | Done: Hit@k, MRR, answer and reference scores, RAGAS Faithfulness. Answer Relevancy added, see below |
-| Time to build the knowledge base | Measured per stage by `rag_demo.build` (`build_report.json`); done, see the results below |
+| Time to build the knowledge base | Measured per stage by `deep_financial.build` (`build_report.json`); done, see the results below |
 | Inference latency | Done: per stage in `usage.latency_seconds`; `evaluate` reports p50 and p95 per request (4 requests run at once, so these are higher than for a single request) |
 | Token consumption per request | Done: `usage` in the `/ask` response and in every `evaluate` run (tokens by stage, cost) |
-| Compare with the golden dataset using `evaluation.py` | Done: `uv run python -m rag_demo.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py` (47 of 100 fully correct) |
+| Compare with the golden dataset using `evaluation.py` | Done: `uv run python -m deep_financial.export --run NAME --gt <ground truth file>` writes `answers.json` and scores it with `evaluation.py` (47 of 100 fully correct) |
 
 Note on the golden file that comes with `evaluation.py`: its `submission_name` is "Ilia Ris v.4", and all
 100 answers and page lists are identical to the competition winner's submission, so it is a system output,
@@ -85,7 +85,7 @@ from run to run):
 | 4 pages per reranking request, currency pre-filter for comparisons (3 runs) | 123.3 to 125.5 |
 | Hybrid search switched on (92 questions, 112.9 of 138 against 116.3), not kept | lower |
 
-**Comparison questions** (8 of the 100, five companies each, `rag_demo.compare`): the question is split
+**Comparison questions** (8 of the 100, five companies each, `deep_financial.compare`): the question is split
 by a regular expression into one question per company, each is answered from its own report in
 parallel, and the lowest or highest number is picked in Python. A company is left out when its report
 is in another currency than the question asks for, or when its answer is N/A. 24 of 24 right in 3 runs.
@@ -102,7 +102,7 @@ correctness; the values do match the real figures. The benchmark score did not m
 
 **RAGAS** (45 answers; N/A and comparison answers skipped): Faithfulness 0.74, Answer Relevancy 0.75.
 Faithfulness separates right from wrong answers a little (0.78 against 0.67), relevancy hardly at all.
-**Citation check** (`python -m rag_demo.grounding --run NAME`, no LLM): a number or name must appear on
+**Citation check** (`python -m deep_financial.grounding --run NAME`, no LLM): a number or name must appear on
 a cited page. Only 26 of 100 answers can be checked, and the check does not tell right from wrong, so it
 is a debugging aid, not a filter.
 
@@ -131,7 +131,7 @@ uvx ruff check src tests
 ## Data
 
 ```bash
-uv run python -m rag_demo.download
+uv run python -m deep_financial.download
 ```
 
 Downloads into `data/erc2/` (git-ignored). Each source is pinned to a fixed commit, and each PDF
@@ -141,7 +141,7 @@ All 100 competition reports can be built into a separate data directory, so the 
 working. `RAG_DATA_DIR` sets the data directory (relative paths start at the project root):
 
 ```bash
-RAG_DATA_DIR=data/erc2_full uv run python -m rag_demo.download --all --pdf-source pdfs
+RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.download --all --pdf-source pdfs
 ```
 `--pdf-source` copies (and verifies) PDFs you already have instead of downloading them. This gives 92
 single-company questions and 8 comparison questions that name five companies each (100 in total).
@@ -168,8 +168,8 @@ The 8 multi-company comparison questions are not part of this 5-report set: none
 ## Build the knowledge base
 
 ```bash
-uv run python -m rag_demo.build                                   # the 5 reports
-RAG_DATA_DIR=data/erc2_full uv run python -m rag_demo.build --all --pdf-source pdfs   # all 100
+uv run python -m deep_financial.build                                   # the 5 reports
+RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.build --all --pdf-source pdfs   # all 100
 ```
 Runs download, parse, clean, tag and ingest, each as its own process (torch and FAISS must not share
 one on macOS), and times every stage. `build.log` in the data directory has everything the stages
@@ -180,7 +180,7 @@ command again continues, because parsing skips what is done.
 ## Parsing
 
 ```bash
-uv run python -m rag_demo.parse            # all reports, or pass sha1 prefixes
+uv run python -m deep_financial.parse            # all reports, or pass sha1 prefixes
 ```
 
 Uses [Docling](https://github.com/docling-project/docling) with table structure on and OCR off
@@ -200,7 +200,7 @@ leaves nothing half-written.
 ## Cleaning
 
 ```bash
-uv run python -m rag_demo.clean
+uv run python -m deep_financial.clean
 ```
 
 Re-exports each page from the saved Docling JSON (no re-parsing) into `pages_clean/<sha1>.json`.
@@ -227,7 +227,7 @@ Re-exports each page from the saved Docling JSON (no re-parsing) into `pages_cle
 ## Tagging
 
 ```bash
-uv run python -m rag_demo.tag
+uv run python -m deep_financial.tag
 ```
 
 Extracts document metadata with `gpt-4o-mini` structured output and writes `data/erc2/metadata.json`.
@@ -258,7 +258,7 @@ prefer the longest name.
 ## Ingestion
 
 ```bash
-uv run python -m rag_demo.ingest
+uv run python -m deep_financial.ingest
 ```
 
 Writes `data/erc2/indexes/<sha1>.faiss` and `<sha1>.chunks.json` (chunk id, page number, text).
@@ -286,9 +286,9 @@ the pages of the top-5 chunks. The miss is Albany's "R&D spending on advanced pr
 ## Retrieval
 
 ```bash
-uv run python -m rag_demo.router   "Did AA Limited announce any new product launches?"
-uv run python -m rag_demo.retrieve "Did AA Limited announce any new product launches?"
-uv run python -m rag_demo.retrieve --no-rerank "..."
+uv run python -m deep_financial.router   "Did AA Limited announce any new product launches?"
+uv run python -m deep_financial.retrieve "Did AA Limited announce any new product launches?"
+uv run python -m deep_financial.retrieve --no-rerank "..."
 ```
 
 1. **Company routing** (`router.py`): whole-word match against the routing list, longest name first.
@@ -317,7 +317,7 @@ outside the 30-chunk sample, so reranking never sees it.
 ## Answering
 
 ```bash
-uv run python -m rag_demo.answer --kind number "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
+uv run python -m deep_financial.answer --kind number "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
 ```
 
 - One system prompt, example and schema per answer type (`name`, `number`, `boolean`, `names`), taken from
@@ -342,7 +342,7 @@ where the two systems differ is AA's new product launches: `gpt-4o-mini` reads n
 ## Evaluation
 
 ```bash
-uv run python -m rag_demo.evaluate --name baseline
+uv run python -m deep_financial.evaluate --name baseline
 ```
 
 Answers all 17 questions and scores them with the organizers' rules (`rank.py`), next to the winner's answers.
@@ -357,7 +357,7 @@ Each run is saved to `data/erc2/runs/<name>.json` with the settings used.
   generation error (gold page retrieved, or no gold page exists, and the answer is still wrong).
 
 ```bash
-uv run python -m rag_demo.evaluate --name gpt-4o-mini --repeat 3   # mean, min, max over 3 runs
+uv run python -m deep_financial.evaluate --name gpt-4o-mini --repeat 3   # mean, min, max over 3 runs
 ```
 
 Answers change between runs even at temperature 0, so one run is not enough to compare settings.
@@ -383,7 +383,7 @@ Most errors come from generation, so prompt and model changes are the place to s
 ### Faithfulness (RAGAS)
 
 ```bash
-uv run python -m rag_demo.ragas_eval --run gpt-4o-mini-1   # default: latest run
+uv run python -m deep_financial.ragas_eval --run gpt-4o-mini-1   # default: latest run
 ```
 
 The scores above say whether an answer matches the gold answer, not whether the explanation behind it
@@ -409,8 +409,8 @@ Run `gpt-4o-mini-1`: mean 0.79, 4 of 9 answers fully supported.
 ## Web search MCP server
 
 ```bash
-uv run python -m rag_demo.mcp_server          # MCP over stdio
-uv run mcp dev src/rag_demo/mcp_server.py     # try it in the MCP Inspector
+uv run python -m deep_financial.mcp_server          # MCP over stdio
+uv run mcp dev src/deep_financial/mcp_server.py     # try it in the MCP Inspector
 ```
 
 `mcp_server.py` is a small MCP server written with the official Python SDK (`FastMCP`, `mcp` 1.x).
@@ -424,14 +424,14 @@ It exposes one tool, `web_search(query, max_results=5)`, returning title, URL an
   `langchain-mcp-adapters` (used by the LangGraph workflow) requires `mcp<2`.
 
 To use it from other MCP clients (Kiro, Claude Desktop), register the command
-`uv --directory <path-to-rag-demo> run python -m rag_demo.mcp_server`.
+`uv --directory <path-to-deep-financial> run python -m deep_financial.mcp_server`.
 
 ## Workflow (LangGraph)
 
 ```bash
-uv run python -m rag_demo.workflow --kind number "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
-uv run python -m rag_demo.workflow "What was Apple's total revenue in fiscal 2022 in USD?"   # kind detected
-uv run python -m rag_demo.workflow --mermaid
+uv run python -m deep_financial.workflow --kind number "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
+uv run python -m deep_financial.workflow "What was Apple's total revenue in fiscal 2022 in USD?"   # kind detected
+uv run python -m deep_financial.workflow --mermaid
 ```
 
 ```mermaid
@@ -464,8 +464,8 @@ graph TD;
 ## HTTP API (FastAPI)
 
 ```bash
-uv run python -m rag_demo.api          # http://127.0.0.1:8000/docs
-API_PORT=8001 uv run python -m rag_demo.api   # if port 8000 is taken (then use it as base_url in Postman)
+uv run python -m deep_financial.api          # http://127.0.0.1:8000/docs
+API_PORT=8001 uv run python -m deep_financial.api   # if port 8000 is taken (then use it as base_url in Postman)
 ```
 
 | Method | Path | Key | Description |
@@ -473,7 +473,7 @@ API_PORT=8001 uv run python -m rag_demo.api   # if port 8000 is taken (then use 
 | GET | `/health` | no | Liveness check |
 | GET | `/companies` | yes | Companies in the knowledge base |
 | POST | `/ask` | yes | `{"question": "...", "kind": null}` -> answer, source, page references or URLs, workflow trace, `request_id`, `usage` (tokens by stage, cost, latency by stage) |
-| POST | `/reload` | yes | Load the knowledge base from disk again after `rag_demo.update` |
+| POST | `/reload` | yes | Load the knowledge base from disk again after `deep_financial.update` |
 | GET | `/docs` | no | Swagger UI to try the endpoints in the browser |
 
 ```bash
@@ -497,11 +497,11 @@ Every `/ask` call costs OpenAI credits (about $0.005-0.01), so access is limited
 A report is identified by the SHA1 of its PDF. Every stage skips a report whose outputs are newer than its inputs, so a change only touches that report:
 ```bash
 # a new company
-uv run python -m rag_demo.update add report.pdf --name "Acme Corp." --currency USD --industry Technology
+uv run python -m deep_financial.update add report.pdf --name "Acme Corp." --currency USD --industry Technology
 # a newer report of a company already in the knowledge base (removes the old one)
-uv run python -m rag_demo.update add new.pdf --name "Acme Corp." --currency USD --industry Technology --replaces 0279901b
+uv run python -m deep_financial.update add new.pdf --name "Acme Corp." --currency USD --industry Technology --replaces 0279901b
 # a report that is no longer wanted
-uv run python -m rag_demo.update remove 0279901b
+uv run python -m deep_financial.update remove 0279901b
 curl -X POST http://127.0.0.1:8000/reload -H "X-API-Key: $API_KEY"     # a running API loads the change
 ```
 `RAG_DATA_DIR` selects the knowledge base, as for the other commands. Measured on a copy of the 5-report knowledge base, adding a 6th report took 85 s (parse 72 s, clean 7 s, tag 2 s, ingest 4 s), and the other reports were skipped. Before `/reload` the API still listed 5 companies, after it 6, and a question about the new company was answered from its report. The full 100-report build took about 4 hours.
@@ -512,7 +512,7 @@ Not covered: the question files and gold answers are not updated, and the API do
 
 ## Postman
 
-Import `postman/rag-demo.postman_collection.json` into Postman, then set the collection variables
+Import `postman/deep-financial.postman_collection.json` into Postman, then set the collection variables
 `base_url` (local or tunnel URL) and `api_key`. The 7 requests cover both answer paths, kind detection,
 a missing key (401) and an invalid body (422), with 17 test assertions.
 
@@ -524,8 +524,8 @@ go over the default limit of 10 `/ask` requests per minute.
 Run it from the command line with [Newman](https://github.com/postmanlabs/newman):
 
 ```bash
-npx newman run postman/rag-demo.postman_collection.json --env-var "api_key=$API_KEY"
-npx newman run postman/rag-demo.postman_collection.json --folder Examples --env-var "api_key=$API_KEY"
+npx newman run postman/deep-financial.postman_collection.json --env-var "api_key=$API_KEY"
+npx newman run postman/deep-financial.postman_collection.json --folder Examples --env-var "api_key=$API_KEY"
 ```
 
 ## Temporary public link

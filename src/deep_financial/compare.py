@@ -18,7 +18,7 @@ the answer is N/A.
 References are all pages cited for any of the companies, like the original.
 
 Usage:
-    uv run python -m rag_demo.compare "Which of the companies had the lowest total assets in EUR \\
+    uv run python -m deep_financial.compare "Which of the companies had the lowest total assets in EUR \\
         at the end of the period listed in annual report: "A", "B"? ..."
 """
 
@@ -28,8 +28,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from rag_demo.answer import Answer, answer
-from rag_demo.router import Company, route
+from deep_financial.answer import Answer, answer
+from deep_financial.router import Company, route
 
 PATTERN = re.compile(
     r"which of the companies had the (?P<direction>lowest|highest) "

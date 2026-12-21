@@ -9,8 +9,8 @@ Pipeline, following the winning configuration of the original project:
     5. return the top 10 pages
 
 Usage:
-    uv run python -m rag_demo.retrieve "Did AA Limited announce any new product launches?"
-    uv run python -m rag_demo.retrieve --no-rerank "..."
+    uv run python -m deep_financial.retrieve "Did AA Limited announce any new product launches?"
+    uv run python -m deep_financial.retrieve --no-rerank "..."
 """
 
 import argparse
@@ -23,13 +23,13 @@ from functools import lru_cache
 import faiss
 import numpy as np
 
-from rag_demo.bm25 import BM25, keyword_query, rrf
-from rag_demo.config import get_openai, get_settings
-from rag_demo.ingest import embed
-from rag_demo.paths import CLEAN_DIR, INDEX_DIR
-from rag_demo.prompts import RERANK_SYSTEM_PROMPT, BlockRankings, rerank_user_prompt
-from rag_demo.router import route
-from rag_demo.telemetry import record_usage, timed
+from deep_financial.bm25 import BM25, keyword_query, rrf
+from deep_financial.config import get_openai, get_settings
+from deep_financial.ingest import embed
+from deep_financial.paths import CLEAN_DIR, INDEX_DIR
+from deep_financial.prompts import RERANK_SYSTEM_PROMPT, BlockRankings, rerank_user_prompt
+from deep_financial.router import route
+from deep_financial.telemetry import record_usage, timed
 
 SAMPLE_CHUNKS = 30  # chunks taken from vector search before reranking
 TOP_PAGES = 10  # pages returned after reranking

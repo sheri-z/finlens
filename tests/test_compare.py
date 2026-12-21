@@ -1,4 +1,4 @@
-from rag_demo.compare import Comparison, parse_comparison, pick, sub_question
+from deep_financial.compare import Comparison, parse_comparison, pick, sub_question
 
 QUESTION = (
     "Which of the companies had the lowest total assets in EUR at the end of the period "
@@ -36,8 +36,8 @@ def test_pick_does_not_treat_a_boolean_as_a_number():
 
 
 def test_in_currency_skips_reports_in_another_currency():
-    from rag_demo.compare import in_currency
-    from rag_demo.router import Company
+    from deep_financial.compare import in_currency
+    from deep_financial.router import Company
 
     comparison = Comparison("lowest", "total assets", "EUR")
     assert in_currency(Company("a" * 40, "A", currency="EUR"), comparison)

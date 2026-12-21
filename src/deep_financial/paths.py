@@ -1,7 +1,7 @@
 """Data locations, in one module with no heavy imports.
 
 Pipeline steps import paths from here instead of from each other. Importing
-rag_demo.parse just for a path would load Docling and torch, and torch's OpenMP
+deep_financial.parse just for a path would load Docling and torch, and torch's OpenMP
 runtime crashes FAISS searches in the same process on macOS.
 
 The data directory defaults to data/erc2. Set the environment variable RAG_DATA_DIR to

@@ -3,9 +3,9 @@
 import pytest
 from fastapi import HTTPException
 
-from rag_demo.clean import clean_text, quality
-from rag_demo.download import company_of, parse_reference
-from rag_demo.tag import same_company, strip_legal_suffix
+from deep_financial.clean import clean_text, quality
+from deep_financial.download import company_of, parse_reference
+from deep_financial.tag import same_company, strip_legal_suffix
 
 
 def test_parse_reference_converts_to_1_based_pages():
@@ -56,7 +56,7 @@ def test_company_names():
 
 
 def test_rate_limiter(monkeypatch):
-    from rag_demo import api, config
+    from deep_financial import api, config
 
     monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "2")
     monkeypatch.setenv("DAILY_REQUEST_LIMIT", "3")
@@ -76,7 +76,7 @@ def test_rate_limiter(monkeypatch):
 
 
 def test_routing_names_drop_generic_headings():
-    from rag_demo.tag import DocumentMetadata, routing_names
+    from deep_financial.tag import DocumentMetadata, routing_names
 
     meta = DocumentMetadata.model_construct(
         company_name="Annual Report", aliases=["MongoDB", "NYSE American"]
@@ -85,7 +85,7 @@ def test_routing_names_drop_generic_headings():
 
 
 def test_unit_hints_find_table_units():
-    from rag_demo.answer import unit_hints
+    from deep_financial.answer import unit_hints
 
     text = (
         "Balance sheet (abridged) € million | 2022 |\nTotal assets | 59,245 |\n"
@@ -96,7 +96,7 @@ def test_unit_hints_find_table_units():
 
 
 def test_reconcile_units_fixes_the_scale_the_model_forgot():
-    from rag_demo.answer import reconcile_units
+    from deep_financial.answer import reconcile_units
 
     said = "Total assets were EUR 59,245 million, so no adjustment is needed."
     assert reconcile_units(59245000, said) == 59_245_000_000
@@ -105,7 +105,7 @@ def test_reconcile_units_fixes_the_scale_the_model_forgot():
 
 
 def test_reconcile_units_leaves_correct_or_unrelated_values_alone():
-    from rag_demo.answer import reconcile_units
+    from deep_financial.answer import reconcile_units
 
     said = "Revenue was 873,782 thousand. Net profit was 12 million."
     assert reconcile_units(873782000, said) == 873782000  # already right

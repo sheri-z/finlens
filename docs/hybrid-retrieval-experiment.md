@@ -2,7 +2,7 @@
 
 Question: does adding BM25 keyword search to the vector search find more gold pages?
 Setup: 100-report knowledge base, 92 single-company questions, 41 of them with gold pages.
-BM25 and RRF are implemented in `src/rag_demo/bm25.py`.
+BM25 and RRF are implemented in `src/deep_financial/bm25.py`.
 
 ## 1. First result: hybrid was worse
 

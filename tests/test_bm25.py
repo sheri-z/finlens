@@ -1,4 +1,4 @@
-from rag_demo.bm25 import BM25, rrf, tokenize
+from deep_financial.bm25 import BM25, rrf, tokenize
 
 
 def test_tokenize_lowercases_and_splits_numbers():
@@ -26,7 +26,7 @@ def test_rrf_rewards_agreement():
 
 
 def test_keyword_query_drops_company_name_and_template():
-    from rag_demo.bm25 import keyword_query
+    from deep_financial.bm25 import keyword_query
 
     q = (
         "Did Incitec Pivot Limited detail any restructuring plans in the latest filing? "

@@ -12,11 +12,11 @@ The few regexes below handle what export options cannot: symbol-font leftovers (
 codes, private-use glyphs, the replacement character), dot leaders and extra whitespace.
 
 It also flags documents with a broken text layer (glyph codes, garbled words).
-Those should be re-parsed with `rag_demo.parse --ocr`, which replaces broken pages with OCR.
+Those should be re-parsed with `deep_financial.parse --ocr`, which replaces broken pages with OCR.
 
 Usage:
-    uv run python -m rag_demo.clean            # skips reports that are already cleaned
-    uv run python -m rag_demo.clean --force    # clean everything again
+    uv run python -m deep_financial.clean            # skips reports that are already cleaned
+    uv run python -m deep_financial.clean --force    # clean everything again
 """
 
 import argparse
@@ -25,7 +25,7 @@ import re
 
 from docling_core.types.doc import DoclingDocument
 
-from rag_demo.paths import CLEAN_DIR, PAGES_DIR, PARSED_DIR, is_fresh
+from deep_financial.paths import CLEAN_DIR, PAGES_DIR, PARSED_DIR, is_fresh
 
 EXPORT_OPTIONS = dict(
     compact_tables=True,
@@ -85,7 +85,7 @@ def main() -> None:
     args = parser.parse_args()
     paths = sorted(PARSED_DIR.glob("*.docling.json"))
     if not paths:
-        raise SystemExit(f"nothing in {PARSED_DIR}; run rag_demo.parse first")
+        raise SystemExit(f"nothing in {PARSED_DIR}; run deep_financial.parse first")
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
 
     for path in paths:

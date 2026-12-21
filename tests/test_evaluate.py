@@ -1,6 +1,6 @@
 import pytest
 
-from rag_demo.evaluate import compare, error_source, reference_score, retrieval_score
+from deep_financial.evaluate import compare, error_source, reference_score, retrieval_score
 
 S = "a" * 40  # a report sha1
 
@@ -56,7 +56,7 @@ def test_error_source():
 
 
 def test_percentile_interpolates():
-    from rag_demo.evaluate import percentile
+    from deep_financial.evaluate import percentile
 
     assert percentile([1, 2, 3, 4], 50) == 2.5
     assert percentile([5], 95) == 5
@@ -64,7 +64,7 @@ def test_percentile_interpolates():
 
 
 def test_usage_totals_summarises_requests():
-    from rag_demo.evaluate import usage_totals
+    from deep_financial.evaluate import usage_totals
 
     def usage(seconds, tokens, cost):
         return {

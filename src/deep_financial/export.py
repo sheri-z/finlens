@@ -6,8 +6,8 @@ Questions without an answer in the run (the multi-company ones) are left out; ev
 counts them as wrong.
 
 Usage:
-    uv run python -m rag_demo.export --run baseline
-    uv run python -m rag_demo.export --run baseline --gt rag_evaluation/answers_groud_truth.json
+    uv run python -m deep_financial.export --run baseline
+    uv run python -m deep_financial.export --run baseline --gt rag_evaluation/answers_groud_truth.json
 """
 
 import argparse
@@ -15,7 +15,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from rag_demo.paths import RUNS_DIR
+from deep_financial.paths import RUNS_DIR
 
 
 def to_submission_answer(answer: dict) -> dict:

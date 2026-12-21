@@ -18,10 +18,10 @@ Files are written to a temporary name first and renamed, so an interrupted run l
 half-written file. The pages file is written last: its presence marks a report as done.
 
 Usage:
-    uv run python -m rag_demo.parse              # all reports not parsed yet
-    uv run python -m rag_demo.parse aa781901     # only reports whose sha1 starts with this
-    uv run python -m rag_demo.parse --force      # parse again, even if already parsed
-    uv run python -m rag_demo.parse --ocr ...    # OCR, replace broken text layers (implies --force)
+    uv run python -m deep_financial.parse              # all reports not parsed yet
+    uv run python -m deep_financial.parse aa781901     # only reports whose sha1 starts with this
+    uv run python -m deep_financial.parse --force      # parse again, even if already parsed
+    uv run python -m deep_financial.parse --ocr ...    # OCR, replace broken text layers (implies --force)
 """
 
 import argparse
@@ -33,7 +33,7 @@ from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import OcrAutoOptions, PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
-from rag_demo.paths import PAGES_DIR, PARSED_DIR, PDF_DIR
+from deep_financial.paths import PAGES_DIR, PARSED_DIR, PDF_DIR
 
 
 def build_converter(ocr: bool) -> DocumentConverter:
@@ -88,7 +88,7 @@ def main() -> None:
     if args.prefixes:
         pdfs = [p for p in pdfs if p.stem.startswith(tuple(args.prefixes))]
     if not pdfs:
-        raise SystemExit(f"no PDFs found in {PDF_DIR}; run rag_demo.download first")
+        raise SystemExit(f"no PDFs found in {PDF_DIR}; run deep_financial.download first")
 
     PARSED_DIR.mkdir(parents=True, exist_ok=True)
     PAGES_DIR.mkdir(parents=True, exist_ok=True)

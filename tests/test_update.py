@@ -3,8 +3,8 @@ import os
 
 import pytest
 
-from rag_demo import update
-from rag_demo.paths import is_fresh
+from deep_financial import update
+from deep_financial.paths import is_fresh
 
 
 def touch(path, mtime):

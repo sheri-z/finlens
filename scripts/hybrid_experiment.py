@@ -7,12 +7,12 @@ import json
 
 import numpy as np
 
-from rag_demo import retrieve
-from rag_demo.bm25 import keyword_query, rrf
-from rag_demo.evaluate import retrieval_score
-from rag_demo.ingest import embed
-from rag_demo.paths import DATA_DIR, METADATA_PATH
-from rag_demo.router import route
+from deep_financial import retrieve
+from deep_financial.bm25 import keyword_query, rrf
+from deep_financial.evaluate import retrieval_score
+from deep_financial.ingest import embed
+from deep_financial.paths import DATA_DIR, METADATA_PATH
+from deep_financial.router import route
 
 K = 30
 questions = json.loads((DATA_DIR / "questions.json").read_text())

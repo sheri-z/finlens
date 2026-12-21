@@ -1,7 +1,7 @@
 [project]
-name = "rag-demo"
+name = "deep-financial"
 version = "0.1.0"
-description = "RAG demo over annual reports, based on the Enterprise RAG Challenge winning approach"
+description = "Deep Financial: question answering over annual reports, based on the Enterprise RAG Challenge winning approach"
 readme = "README.md"
 authors = [
     { name = "sheri-z", email = "zhangshilin0920@outlook.com" }
@@ -34,7 +34,7 @@ select = ["E", "F", "I"]
 
 [tool.ruff.lint.per-file-ignores]
 # prompt text is kept verbatim
-"src/rag_demo/prompts.py" = ["E501"]
+"src/deep_financial/prompts.py" = ["E501"]
 
 # The API only needs the main dependencies. Docling (with torch) is for building the
 # knowledge base and RAGAS for evaluation, so a deployment image can leave them out:

@@ -1,8 +1,8 @@
 import pytest
 from starlette.requests import Request
 
-from rag_demo import api
-from rag_demo.config import get_settings
+from deep_financial import api
+from deep_financial.config import get_settings
 
 
 def make_request(headers: dict[str, str]) -> Request:
