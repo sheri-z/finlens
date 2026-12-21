@@ -5,10 +5,10 @@ import httpx
 import openai
 import pytest
 
-from deep_financial.core.log import JsonFormatter, log_event, set_request_id
-from deep_financial.model.domain import RetrievedPage
-from deep_financial.router.ask import openai_is_unusable
-from deep_financial.service.answering import build_evidence
+from finlens.core.log import JsonFormatter, log_event, set_request_id
+from finlens.model.domain import RetrievedPage
+from finlens.router.ask import openai_is_unusable
+from finlens.service.answering import build_evidence
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def lines():
         def emit(self, record):
             captured.append(self.format(record))
 
-    logger = logging.getLogger("deep_financial.test_capture")
+    logger = logging.getLogger("finlens.test_capture")
     logger.handlers.clear()
     logger.setLevel(logging.DEBUG)
     logger.propagate = False
@@ -96,7 +96,7 @@ def test_a_bad_key_or_no_credit_is_critical_but_a_busy_minute_is_not():
 
 
 def test_trace_reads_only_the_lines_of_one_request(tmp_path):
-    from deep_financial.evaluation.trace import read_request
+    from finlens.evaluation.trace import read_request
 
     log = tmp_path / "requests.jsonl"
     log.write_text(

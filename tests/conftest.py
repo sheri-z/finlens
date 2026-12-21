@@ -13,7 +13,7 @@ os.environ["API_KEY"] = "test-api-key"
 @pytest.fixture
 def routing_metadata(tmp_path, monkeypatch):
     """A small metadata.json for the router, independent of the real knowledge base."""
-    from deep_financial.service import routing
+    from finlens.service import routing
 
     docs = [
         {
@@ -43,7 +43,7 @@ def routing_metadata(tmp_path, monkeypatch):
 @pytest.fixture
 def vector_db(tmp_path, monkeypatch):
     """An empty Milvus Lite database in a temporary folder, instead of the real one."""
-    from deep_financial.service import vector_store
+    from finlens.service import vector_store
 
     vector_store.reset()
     monkeypatch.setattr(vector_store, "MILVUS_PATH", tmp_path / "milvus.db")

@@ -4,9 +4,9 @@ import os
 import numpy as np
 import pytest
 
-from deep_financial.paths import is_fresh
-from deep_financial.pipeline import update
-from deep_financial.service import vector_store
+from finlens.paths import is_fresh
+from finlens.pipeline import update
+from finlens.service import vector_store
 
 
 def touch(path, mtime):

@@ -1,4 +1,4 @@
-from deep_financial.evaluation.grounding import is_grounded
+from finlens.evaluation.grounding import is_grounded
 
 PAGE = "| Total assets | 59,245 | 38,113 |\nChief Financial Officer: Jane Doe"
 

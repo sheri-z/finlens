@@ -3,9 +3,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from deep_financial.main import app
-from deep_financial.pipeline.update import UpdateFailed
-from deep_financial.service import knowledge_base, vector_store
+from finlens.main import app
+from finlens.pipeline.update import UpdateFailed
+from finlens.service import knowledge_base, vector_store
 
 HEADERS = {"X-API-Key": "test-api-key"}  # set in conftest.py
 

@@ -12,10 +12,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from deep_financial.core.telemetry import start_request
-from deep_financial.evaluation.evaluate import retrieval_score
-from deep_financial.paths import DATA_DIR
-from deep_financial.service import retrieval
+from finlens.core.telemetry import start_request
+from finlens.evaluation.evaluate import retrieval_score
+from finlens.paths import DATA_DIR
+from finlens.service import retrieval
 
 questions = [
     q

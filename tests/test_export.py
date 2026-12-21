@@ -1,6 +1,6 @@
 import json
 
-from deep_financial.evaluation.export import export_run, to_submission_answer
+from finlens.evaluation.export import export_run, to_submission_answer
 
 
 def test_pages_become_zero_based_page_index():

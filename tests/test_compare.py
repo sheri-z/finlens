@@ -1,5 +1,5 @@
-from deep_financial.model.domain import Comparison
-from deep_financial.service.comparison import parse_comparison, pick, sub_question
+from finlens.model.domain import Comparison
+from finlens.service.comparison import parse_comparison, pick, sub_question
 
 QUESTION = (
     "Which of the companies had the lowest total assets in EUR at the end of the period "
@@ -37,8 +37,8 @@ def test_pick_does_not_treat_a_boolean_as_a_number():
 
 
 def test_in_currency_skips_reports_in_another_currency():
-    from deep_financial.model.domain import Company
-    from deep_financial.service.comparison import in_currency
+    from finlens.model.domain import Company
+    from finlens.service.comparison import in_currency
 
     comparison = Comparison("lowest", "total assets", "EUR")
     assert in_currency(Company("a" * 40, "A", currency="EUR"), comparison)

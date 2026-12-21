@@ -1,6 +1,6 @@
 import numpy as np
 
-from deep_financial.service import vector_store
+from finlens.service import vector_store
 
 SHA1 = "ab" * 20
 

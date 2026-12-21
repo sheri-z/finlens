@@ -7,12 +7,12 @@ import json
 
 import numpy as np
 
-from deep_financial.evaluation.evaluate import retrieval_score
-from deep_financial.paths import DATA_DIR, METADATA_PATH
-from deep_financial.service import retrieval
-from deep_financial.service.bm25 import keyword_query, rrf
-from deep_financial.service.embedding import embed
-from deep_financial.service.routing import route
+from finlens.evaluation.evaluate import retrieval_score
+from finlens.paths import DATA_DIR, METADATA_PATH
+from finlens.service import retrieval
+from finlens.service.bm25 import keyword_query, rrf
+from finlens.service.embedding import embed
+from finlens.service.routing import route
 
 K = 30
 questions = json.loads((DATA_DIR / "questions.json").read_text())

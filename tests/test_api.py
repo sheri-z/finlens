@@ -1,8 +1,8 @@
 import pytest
 from starlette.requests import Request
 
-from deep_financial.config import get_settings
-from deep_financial.router import ask, deps
+from finlens.config import get_settings
+from finlens.router import ask, deps
 
 
 def make_request(headers: dict[str, str]) -> Request:

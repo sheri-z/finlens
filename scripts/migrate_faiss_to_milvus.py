@@ -13,8 +13,8 @@ import time
 import faiss
 import numpy as np
 
-from deep_financial.paths import INDEX_DIR
-from deep_financial.service import vector_store
+from finlens.paths import INDEX_DIR
+from finlens.service import vector_store
 
 CHECK_QUERIES = 5  # per report: stored vectors, slightly perturbed, used as queries
 TOP_K = 30

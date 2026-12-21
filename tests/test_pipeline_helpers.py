@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from deep_financial.pipeline.clean import clean_text, quality
-from deep_financial.pipeline.download import company_of, parse_reference
-from deep_financial.pipeline.tag import same_company, strip_legal_suffix
+from finlens.pipeline.clean import clean_text, quality
+from finlens.pipeline.download import company_of, parse_reference
+from finlens.pipeline.tag import same_company, strip_legal_suffix
 
 
 def test_parse_reference_converts_to_1_based_pages():
@@ -58,8 +58,8 @@ def test_company_names():
 
 
 def test_rate_limiter(monkeypatch):
-    from deep_financial import config
-    from deep_financial.router.deps import Limiter
+    from finlens import config
+    from finlens.router.deps import Limiter
 
     monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "2")
     monkeypatch.setenv("DAILY_REQUEST_LIMIT", "3")
@@ -79,8 +79,8 @@ def test_rate_limiter(monkeypatch):
 
 
 def test_routing_names_drop_generic_headings():
-    from deep_financial.pipeline.tag import routing_names
-    from deep_financial.schema import DocumentMetadata
+    from finlens.pipeline.tag import routing_names
+    from finlens.schema import DocumentMetadata
 
     meta = DocumentMetadata.model_construct(
         company_name="Annual Report", aliases=["MongoDB", "NYSE American"]
@@ -89,7 +89,7 @@ def test_routing_names_drop_generic_headings():
 
 
 def test_unit_hints_find_table_units():
-    from deep_financial.service.answering import unit_hints
+    from finlens.service.answering import unit_hints
 
     text = (
         "Balance sheet (abridged) € million | 2022 |\nTotal assets | 59,245 |\n"
@@ -100,7 +100,7 @@ def test_unit_hints_find_table_units():
 
 
 def test_reconcile_units_fixes_the_scale_the_model_forgot():
-    from deep_financial.service.answering import reconcile_units
+    from finlens.service.answering import reconcile_units
 
     said = "Total assets were EUR 59,245 million, so no adjustment is needed."
     assert reconcile_units(59245000, said) == 59_245_000_000
@@ -109,7 +109,7 @@ def test_reconcile_units_fixes_the_scale_the_model_forgot():
 
 
 def test_reconcile_units_leaves_correct_or_unrelated_values_alone():
-    from deep_financial.service.answering import reconcile_units
+    from finlens.service.answering import reconcile_units
 
     said = "Revenue was 873,782 thousand. Net profit was 12 million."
     assert reconcile_units(873782000, said) == 873782000  # already right
@@ -119,7 +119,7 @@ def test_reconcile_units_leaves_correct_or_unrelated_values_alone():
 
 
 def test_project_root_is_found_by_pyproject_not_by_a_fixed_depth(tmp_path):
-    from deep_financial.paths import PROJECT_ROOT, find_project_root
+    from finlens.paths import PROJECT_ROOT, find_project_root
 
     # checkout layout: <root>/src/package/module.py
     (tmp_path / "pyproject.toml").write_text("")
@@ -139,7 +139,7 @@ def test_project_root_is_found_by_pyproject_not_by_a_fixed_depth(tmp_path):
 
 
 def test_with_no_pyproject_the_working_directory_is_used(tmp_path, monkeypatch):
-    from deep_financial.paths import find_project_root
+    from finlens.paths import find_project_root
 
     monkeypatch.chdir(tmp_path)
     lonely = tmp_path / "x" / "y.py"

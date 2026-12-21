@@ -3,8 +3,8 @@ import contextvars
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
-from deep_financial.core import telemetry
-from deep_financial.core.telemetry import record_usage, start_request, timed
+from finlens.core import telemetry
+from finlens.core.telemetry import record_usage, start_request, timed
 
 
 def usage(prompt, completion=0):

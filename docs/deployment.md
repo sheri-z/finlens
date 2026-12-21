@@ -16,7 +16,7 @@ knowledge base in 15.6 s (38,707 tokens, $0.0067), including the cold start.
 
 | Part | Size | Why |
 |---|---|---|
-| Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `deep_financial.main` |
+| Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `finlens.main` |
 | Knowledge base: `indexes/`, `pages_clean/`, `metadata.json` | 445 MB for 100 reports | What retrieval reads at run time |
 | Not included: PDFs, `parsed/`, `pages/` | 1.3 GB | Only needed to build the knowledge base |
 
@@ -27,8 +27,8 @@ Locally they are installed by default (`default-groups`). The image uses `--no-d
 
 ```bash
 scripts/package_kb.sh                    # copies the run-time files to deploy/kb
-docker build -t deep-financial .
-docker run --rm -p 8000:8000 --env-file .env deep-financial
+docker build -t finlens .
+docker run --rm -p 8000:8000 --env-file .env finlens
 ```
 
 `.env` must define `OPENAI_API_KEY` and `API_KEY`. The container listens on `0.0.0.0`
@@ -52,7 +52,7 @@ OpenAI usage (about $0.007 per question) costs more than the hosting.
 ### Cloud Run, what was done
 
 1. Upgraded the free-trial billing account to a pay-as-you-go account (the card is entered by the owner).
-2. Created a budget with an enforced spend cap: `deep-financial-10usd`, $10 a month, scope Cloud Run in
+2. Created a budget with an enforced spend cap: `finlens-10usd`, $10 a month, scope Cloud Run in
    this project, email alerts at $5, $8 and $10. At the cap Google pauses Cloud Run. The cap is not
    instant, so the final cost can be slightly above $10. It resets at the start of each month.
 3. Enabled the APIs: Cloud Run, Cloud Build, Artifact Registry, Secret Manager.
@@ -61,7 +61,7 @@ OpenAI usage (about $0.007 per question) costs more than the hosting.
 5. Deployed from this folder (`.gcloudignore` keeps `deploy/kb` in the upload):
    ```bash
    scripts/package_kb.sh
-   gcloud run deploy deep-financial --source . --region asia-east1 \
+   gcloud run deploy finlens --source . --region asia-east1 \
      --set-secrets OPENAI_API_KEY=openai-key:latest,API_KEY=api-key:latest \
      --set-env-vars DAILY_REQUEST_LIMIT=100 \
      --max-instances 1 --memory 1Gi --cpu 1 --timeout 150 --allow-unauthenticated
@@ -71,7 +71,7 @@ OpenAI usage (about $0.007 per question) costs more than the hosting.
 6. Set `base_url` in the Postman collection to the service URL.
 
 To update the knowledge base or the code, run the same `gcloud run deploy` command again.
-To remove everything: `gcloud run services delete deep-financial --region asia-east1`.
+To remove everything: `gcloud run services delete finlens --region asia-east1`.
 
 ## Limits to know
 
@@ -91,7 +91,7 @@ To remove everything: `gcloud run services delete deep-financial --region asia-e
 Without Docker, using the same commands as the Dockerfile:
 
 - `uv sync --frozen --no-default-groups --no-editable` into a clean environment: 145 MB.
-  `deep_financial.main` and `deep_financial.service.web_search_server` import in it.
+  `finlens.main` and `finlens.service.web_search_server` import in it.
 - That environment served the packaged knowledge base (`RAG_DATA_DIR=deploy/kb`), listened on all
   addresses with `API_HOST=0.0.0.0`, listed 100 companies and answered a question from the
   knowledge base (38,682 tokens, $0.0067, 19.6 s).

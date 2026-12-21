@@ -20,7 +20,7 @@ Requires git, [uv](https://docs.astral.sh/uv/) and about 3 GB of disk space (Doc
 
 ```bash
 git clone git@github.com:sheri-z/rag-demo.git   # the repository keeps this name until it is renamed on GitHub
-cd deep-financial
+cd finlens
 uv sync
 cp .env.example .env
 ```
@@ -37,17 +37,17 @@ The data is not in the repository, so build it once. This takes about 15 minutes
 (most of it PDF parsing, plus Docling's model download on the first run) and about $0.02 of OpenAI usage.
 
 ```bash
-uv run python -m deep_financial.pipeline.download
-uv run python -m deep_financial.pipeline.parse
-uv run python -m deep_financial.pipeline.clean
-uv run python -m deep_financial.pipeline.tag
-uv run python -m deep_financial.pipeline.ingest
+uv run python -m finlens.pipeline.download
+uv run python -m finlens.pipeline.parse
+uv run python -m finlens.pipeline.clean
+uv run python -m finlens.pipeline.tag
+uv run python -m finlens.pipeline.ingest
 ```
 
 Check that it works:
 
 ```bash
-uv run python -m deep_financial.service.workflow "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
+uv run python -m finlens.service.workflow "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
 ```
 
 The answer should be `0.27`, from the knowledge base, citing page 38.
@@ -74,7 +74,7 @@ Then, in two terminals:
 
 ```bash
 # terminal 1
-uv run python -m deep_financial.main
+uv run python -m finlens.main
 
 # terminal 2
 cloudflared tunnel --url http://127.0.0.1:8000
@@ -94,7 +94,7 @@ Send people:
 
 - the Swagger UI, `https://<your-url>.trycloudflare.com/docs`: click **Authorize**, enter the key,
   then try `POST /ask` in the browser.
-- or the Postman collection `postman/deep-financial.postman_collection.json`, with `base_url` set to the
+- or the Postman collection `postman/finlens.postman_collection.json`, with `base_url` set to the
   tunnel URL and `api_key` set to the key.
 - the `API_KEY`, sent separately from the link.
 

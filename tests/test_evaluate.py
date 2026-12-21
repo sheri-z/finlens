@@ -1,6 +1,6 @@
 import pytest
 
-from deep_financial.evaluation.evaluate import (
+from finlens.evaluation.evaluate import (
     compare,
     error_source,
     reference_score,
@@ -61,7 +61,7 @@ def test_error_source():
 
 
 def test_percentile_interpolates():
-    from deep_financial.evaluation.evaluate import percentile
+    from finlens.evaluation.evaluate import percentile
 
     assert percentile([1, 2, 3, 4], 50) == 2.5
     assert percentile([5], 95) == 5
@@ -69,7 +69,7 @@ def test_percentile_interpolates():
 
 
 def test_usage_totals_summarises_requests():
-    from deep_financial.evaluation.evaluate import usage_totals
+    from finlens.evaluation.evaluate import usage_totals
 
     def usage(seconds, tokens, cost):
         return {

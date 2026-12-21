@@ -11,7 +11,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from deep_financial.service.answering import answer
+from finlens.service.answering import answer
 
 COMPANIES = [
     ("Microsoft Corporation", "USD"),
