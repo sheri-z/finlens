@@ -37,17 +37,17 @@ The data is not in the repository, so build it once. This takes about 15 minutes
 (most of it PDF parsing, plus Docling's model download on the first run) and about $0.02 of OpenAI usage.
 
 ```bash
-uv run python -m deep_financial.download
-uv run python -m deep_financial.parse
-uv run python -m deep_financial.clean
-uv run python -m deep_financial.tag
-uv run python -m deep_financial.ingest
+uv run python -m deep_financial.pipeline.download
+uv run python -m deep_financial.pipeline.parse
+uv run python -m deep_financial.pipeline.clean
+uv run python -m deep_financial.pipeline.tag
+uv run python -m deep_financial.pipeline.ingest
 ```
 
 Check that it works:
 
 ```bash
-uv run python -m deep_financial.workflow "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
+uv run python -m deep_financial.service.workflow "What was the Dividend per share (in USD) for Ritchie Bros. Auctioneers Incorporated?"
 ```
 
 The answer should be `0.27`, from the knowledge base, citing page 38.
@@ -74,7 +74,7 @@ Then, in two terminals:
 
 ```bash
 # terminal 1
-uv run python -m deep_financial.api
+uv run python -m deep_financial.main
 
 # terminal 2
 cloudflared tunnel --url http://127.0.0.1:8000

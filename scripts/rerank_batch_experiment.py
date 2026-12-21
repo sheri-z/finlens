@@ -12,10 +12,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from deep_financial import retrieve
-from deep_financial.evaluate import retrieval_score
+from deep_financial.core.telemetry import start_request
+from deep_financial.evaluation.evaluate import retrieval_score
 from deep_financial.paths import DATA_DIR
-from deep_financial.telemetry import start_request
+from deep_financial.service import retrieval
 
 questions = [
     q
@@ -27,13 +27,13 @@ questions = [
 def run_one(q):
     tracker = start_request()
     start = time.perf_counter()
-    pages = retrieve.retrieve(q["text"])
+    pages = retrieval.retrieve(q["text"])
     seconds = time.perf_counter() - start
     return retrieval_score(q, [p.page for p in pages]), tracker.summary(), seconds
 
 
 for batch in [int(x) for x in sys.argv[1:]] or [2]:
-    retrieve.RERANK_BATCH = batch
+    retrieval.RERANK_BATCH = batch
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(run_one, questions))
     n = len(results)

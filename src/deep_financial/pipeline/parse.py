@@ -18,10 +18,13 @@ Files are written to a temporary name first and renamed, so an interrupted run l
 half-written file. The pages file is written last: its presence marks a report as done.
 
 Usage:
-    uv run python -m deep_financial.parse              # all reports not parsed yet
-    uv run python -m deep_financial.parse aa781901     # only reports whose sha1 starts with this
-    uv run python -m deep_financial.parse --force      # parse again, even if already parsed
-    uv run python -m deep_financial.parse --ocr ...    # OCR, replace broken text layers (implies --force)
+    uv run python -m deep_financial.pipeline.parse              # all reports not parsed yet
+    # only reports whose sha1 starts with this
+    uv run python -m deep_financial.pipeline.parse aa781901
+    # parse again, even if already parsed
+    uv run python -m deep_financial.pipeline.parse --force
+    # OCR, replace broken text layers (implies --force)
+    uv run python -m deep_financial.pipeline.parse --ocr ...
 """
 
 import argparse
@@ -88,7 +91,7 @@ def main() -> None:
     if args.prefixes:
         pdfs = [p for p in pdfs if p.stem.startswith(tuple(args.prefixes))]
     if not pdfs:
-        raise SystemExit(f"no PDFs found in {PDF_DIR}; run deep_financial.download first")
+        raise SystemExit(f"no PDFs found in {PDF_DIR}; run deep_financial.pipeline.download first")
 
     PARSED_DIR.mkdir(parents=True, exist_ok=True)
     PAGES_DIR.mkdir(parents=True, exist_ok=True)

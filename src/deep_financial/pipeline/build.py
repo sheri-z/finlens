@@ -1,7 +1,8 @@
 """Build the knowledge base: download, parse, clean, tag, ingest, with timing for each stage.
 
-Each stage runs as its own process (`python -m deep_financial.<stage>`). That keeps torch (parse)
-and FAISS (ingest) out of one process, where their OpenMP runtimes crash each other on macOS.
+Each stage runs as its own process (`python -m deep_financial.pipeline.<stage>`). That keeps
+torch (parse) and FAISS (ingest) out of one process, where their OpenMP runtimes crash each
+other on macOS.
 
 Output next to the data, in the data directory (see deep_financial.paths):
     build.log          everything the stages printed, to follow a long run with `tail -f`
@@ -13,9 +14,11 @@ keeps the latest result of every stage, so it stays complete when the build runs
 the seconds of a resumed parse count only the last run.
 
 Usage:
-    uv run python -m deep_financial.build                          # the 5-report knowledge base
-    RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.build --all --pdf-source pdfs
-    uv run python -m deep_financial.build --stages tag ingest      # only some stages
+    # the 5-report knowledge base
+    uv run python -m deep_financial.pipeline.build
+    RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.pipeline.build --all \
+        --pdf-source pdfs
+    uv run python -m deep_financial.pipeline.build --stages tag ingest      # only some stages
 """
 
 import argparse
@@ -60,7 +63,7 @@ def stage_stats(stage: str, output: str) -> dict:
 
 
 def run_stage(stage: str, extra_args: list[str]) -> dict:
-    command = [sys.executable, "-m", f"deep_financial.{stage}", *extra_args]
+    command = [sys.executable, "-m", f"deep_financial.pipeline.{stage}", *extra_args]
     start = time.perf_counter()
     with open(LOG_PATH, "a") as log:
         log.write(f"\n===== {stage}: {' '.join(command[2:])} =====\n")

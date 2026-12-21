@@ -7,12 +7,12 @@ import json
 
 import numpy as np
 
-from deep_financial import retrieve
-from deep_financial.bm25 import keyword_query, rrf
-from deep_financial.evaluate import retrieval_score
-from deep_financial.ingest import embed
+from deep_financial.evaluation.evaluate import retrieval_score
 from deep_financial.paths import DATA_DIR, METADATA_PATH
-from deep_financial.router import route
+from deep_financial.pipeline.ingest import embed
+from deep_financial.service import retrieval
+from deep_financial.service.bm25 import keyword_query, rrf
+from deep_financial.service.routing import route
 
 K = 30
 questions = json.loads((DATA_DIR / "questions.json").read_text())
@@ -24,7 +24,7 @@ def clean_query(q: str, sha1: str) -> str:
 
 
 def pages_of(sha1, chunk_ids, vec):
-    chunks = retrieve._chunks(sha1)
+    chunks = retrieval._chunks(sha1)
     order, seen = [], set()
     for i in chunk_ids:
         p = chunks[i]["page"]
@@ -35,8 +35,8 @@ def pages_of(sha1, chunk_ids, vec):
 
 
 def variants(q, sha1, vec):
-    index = retrieve._index(sha1)
-    bm = retrieve._bm25(sha1)
+    index = retrieval._index(sha1)
+    bm = retrieval._bm25(sha1)
     _, ids = index.search(vec.reshape(1, -1), K)
     v = [int(i) for i in ids[0] if i >= 0]
     raw = [i for i, _ in bm.top(q, K)]

@@ -13,7 +13,7 @@ os.environ["API_KEY"] = "test-api-key"
 @pytest.fixture
 def routing_metadata(tmp_path, monkeypatch):
     """A small metadata.json for the router, independent of the real knowledge base."""
-    from deep_financial import router
+    from deep_financial.service import routing
 
     docs = [
         {
@@ -34,7 +34,7 @@ def routing_metadata(tmp_path, monkeypatch):
     ]
     path = tmp_path / "metadata.json"
     path.write_text(json.dumps(docs))
-    monkeypatch.setattr(router, "METADATA_PATH", path)
-    router._patterns.cache_clear()
+    monkeypatch.setattr(routing, "METADATA_PATH", path)
+    routing._patterns.cache_clear()
     yield
-    router._patterns.cache_clear()
+    routing._patterns.cache_clear()

@@ -20,8 +20,9 @@ Input is a run saved by evaluate.py, so the pipeline is not run again:
 N/A answers are skipped: they make no claim about the report to check.
 
 Usage:
-    uv run python -m deep_financial.ragas_eval                     # latest run in data/erc2/runs/
-    uv run python -m deep_financial.ragas_eval --run gpt-4o-mini-1
+    # latest run in data/erc2/runs/
+    uv run python -m deep_financial.evaluation.ragas_eval
+    uv run python -m deep_financial.evaluation.ragas_eval --run gpt-4o-mini-1
 """
 
 import os
@@ -105,7 +106,7 @@ def latest_run() -> str:
         key=lambda p: p.stat().st_mtime,
     )
     if not runs:
-        raise SystemExit(f"no runs in {RUNS_DIR}; run deep_financial.evaluate first")
+        raise SystemExit(f"no runs in {RUNS_DIR}; run deep_financial.evaluation.evaluate first")
     return runs[-1].stem
 
 

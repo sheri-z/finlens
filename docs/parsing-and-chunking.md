@@ -33,7 +33,7 @@ a page of the MGM Resorts report was extracted as
 `RYHU LWV HVWLPDWHG XVHIXO OLIH RI VHYHQ \HDUV`, which is "over its estimated useful life of seven
 years" with every letter shifted by three.
 
-Detection (`clean.py`): ordinary English has few words without a vowel (under 2%). A report is
+Detection (`pipeline/clean.py`): ordinary English has few words without a vowel (under 2%). A report is
 flagged when more than 5% of its words have no vowel, or when it contains glyph-code artifacts.
 On the 100 reports, 3 were flagged: MongoDB (29%), Rapid7 (34%) and MGM Resorts (37%).
 
@@ -57,7 +57,7 @@ tried on a single picture-only page.
 
 ## 3. Cleaning
 
-`clean.py` exports the text again from the saved Docling JSON:
+`pipeline/clean.py` exports the text again from the saved Docling JSON:
 
 - Compact tables: Docling pads Markdown table cells so that the columns line up. The padding is
   useless for a model and costs tokens. Removing it is the largest saving.
@@ -70,7 +70,7 @@ before the three OCR reports were redone.
 
 ## 4. Chunking
 
-`ingest.py` splits every page into chunks:
+`pipeline/ingest.py` splits every page into chunks:
 
 - Size 300 tokens, overlap 50 tokens, counted with the `cl100k_base` tokenizer (the tokenizer
   of the embedding model). The splitter is LangChain's `RecursiveCharacterTextSplitter` for

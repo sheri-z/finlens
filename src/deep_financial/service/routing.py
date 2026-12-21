@@ -11,7 +11,8 @@ Matching rules:
     - longer names win: in "AA Limited", "AA" is not counted as a separate match
 
 Usage:
-    uv run python -m deep_financial.router "Did AA Limited announce any new product launches?"
+    uv run python -m deep_financial.service.routing \
+        "Did AA Limited announce any new product launches?"
 """
 
 import json
@@ -20,17 +21,10 @@ import sys
 from dataclasses import dataclass
 from functools import lru_cache
 
+from deep_financial.model.domain import Company
 from deep_financial.paths import METADATA_PATH
 
 SHORT_NAME_MAX = 4
-
-
-@dataclass(frozen=True)
-class Company:
-    sha1: str
-    name: str  # organizer name, as used in the questions
-    names: tuple[str, ...] = ()  # every name the router matches for this company
-    currency: str | None = None  # currency of the report, as extracted by the tagging step
 
 
 @dataclass(frozen=True)
@@ -48,7 +42,7 @@ def _compile(name: str) -> re.Pattern:
 @lru_cache
 def _patterns() -> list[_Pattern]:
     if not METADATA_PATH.exists():
-        raise SystemExit(f"{METADATA_PATH} not found; run deep_financial.tag first")
+        raise SystemExit(f"{METADATA_PATH} not found; run deep_financial.pipeline.tag first")
     patterns = []
     for doc in json.loads(METADATA_PATH.read_text()):
         company = Company(

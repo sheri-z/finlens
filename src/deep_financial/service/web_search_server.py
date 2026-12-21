@@ -11,7 +11,8 @@ The search backend is DuckDuckGo (no API key). Only `search()` depends on it, so
 to another provider such as Tavily means replacing that one function.
 
 Usage:
-    uv run python -m deep_financial.mcp_server                  # start the server (stdio)
+    # start the server (stdio)
+    uv run python -m deep_financial.service.web_search_server
     uv run mcp dev src/deep_financial/mcp_server.py             # try it in the MCP Inspector
 """
 
@@ -21,7 +22,8 @@ import time
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 from mcp.server.fastmcp import FastMCP
-from pydantic import BaseModel
+
+from deep_financial.schema import SearchResult
 
 MAX_RESULTS_LIMIT = 10
 SEARCH_ATTEMPTS = 3
@@ -34,12 +36,6 @@ mcp = FastMCP("web-search", log_level="WARNING")
 # The search library logs every HTTP request at INFO level.
 logging.getLogger("primp").setLevel(logging.WARNING)
 logging.getLogger("ddgs").setLevel(logging.WARNING)
-
-
-class SearchResult(BaseModel):
-    title: str
-    url: str
-    snippet: str
 
 
 def search(query: str, max_results: int) -> list[SearchResult]:

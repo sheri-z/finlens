@@ -9,49 +9,34 @@ Pipeline, following the winning configuration of the original project:
     5. return the top 10 pages
 
 Usage:
-    uv run python -m deep_financial.retrieve "Did AA Limited announce any new product launches?"
-    uv run python -m deep_financial.retrieve --no-rerank "..."
+    uv run python -m deep_financial.service.retrieval \
+        "Did AA Limited announce any new product launches?"
+    uv run python -m deep_financial.service.retrieval --no-rerank "..."
 """
 
 import argparse
 import contextvars
 import json
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from functools import lru_cache
 
 import faiss
 import numpy as np
 
-from deep_financial.bm25 import BM25, keyword_query, rrf
 from deep_financial.config import get_openai, get_settings
-from deep_financial.ingest import embed
+from deep_financial.core.telemetry import record_usage, timed
+from deep_financial.model.domain import RetrievedPage
 from deep_financial.paths import CLEAN_DIR, INDEX_DIR
-from deep_financial.prompts import RERANK_SYSTEM_PROMPT, BlockRankings, rerank_user_prompt
-from deep_financial.router import route
-from deep_financial.telemetry import record_usage, timed
+from deep_financial.pipeline.ingest import embed
+from deep_financial.prompts import RERANK_SYSTEM_PROMPT, rerank_user_prompt
+from deep_financial.schema import BlockRankings
+from deep_financial.service.bm25 import BM25, keyword_query, rrf
+from deep_financial.service.routing import route
 
 SAMPLE_CHUNKS = 30  # chunks taken from vector search before reranking
 TOP_PAGES = 10  # pages returned after reranking
 RERANK_BATCH = 4  # pages per reranking request (the original used 2, see docs/improvements.md)
-LLM_WEIGHT = 0.7
 RERANK_WORKERS = 8
-
-
-@dataclass
-class RetrievedPage:
-    sha1: str
-    page: int
-    text: str
-    vector_score: float
-    llm_score: float | None = None
-    reasoning: str = ""
-
-    @property
-    def score(self) -> float:
-        if self.llm_score is None:
-            return self.vector_score
-        return LLM_WEIGHT * self.llm_score + (1 - LLM_WEIGHT) * self.vector_score
 
 
 @lru_cache

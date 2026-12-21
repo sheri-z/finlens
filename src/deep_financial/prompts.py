@@ -1,40 +1,14 @@
-"""All LLM prompts and their structured output schemas, in one place.
+"""All LLM prompt texts. The structured output schemas they go with are in `schema.py`."""
 
-Pydantic field descriptions are part of the prompt: the OpenAI SDK sends the schema,
-including descriptions, to the model.
-"""
+from pydantic import BaseModel
 
-from typing import Literal
-
-from pydantic import BaseModel, Field, create_model
+from deep_financial.schema import ANSWER_SCHEMAS
 
 # ---------------------------------------------------------------------------
 # Tagging: document metadata from the first pages of a report
 # ---------------------------------------------------------------------------
 
 # Same industry list as the organizers' question generator, so results are comparable.
-Industry = Literal[
-    "Technology", "Financial Services", "Healthcare", "Automotive",
-    "Retail", "Energy and Utilities", "Hospitality", "Telecommunications",
-    "Media & Entertainment", "Pharmaceuticals", "Aerospace & Defense",
-    "Transport & Logistics", "Food & Beverage",
-]  # fmt: skip
-
-
-class EndOfPeriod(BaseModel):
-    year: int
-    month: int = Field(ge=1, le=12)
-
-
-class DocumentMetadata(BaseModel):
-    company_name: str = Field(description="Full legal name of the reporting company")
-    aliases: list[str] = Field(
-        description="Other names used for the company: short names, former names, "
-        "stock tickers with and without exchange prefix (e.g. 'HCA', 'NYSE: HCA')"
-    )
-    currency: str = Field(description="ISO 4217 code of the main reporting currency, e.g. USD")
-    major_industry: Industry
-    end_of_period: EndOfPeriod = Field(description="End of the fiscal period the report covers")
 
 
 TAGGING_SYSTEM_PROMPT = (
@@ -80,28 +54,6 @@ Instructions:
 """
 
 
-class BlockRanking(BaseModel):
-    """Rank retrieved text block relevance to a query."""
-
-    # Added to the original schema: without it, scores are matched to blocks by list
-    # position, and the model sometimes returns them in a different order.
-    block_number: int = Field(description="Number of the ranked block, N in 'Block N'")
-    reasoning: str = Field(
-        description="Analysis of the block, identifying key information and how it relates to the query"
-    )
-    relevance_score: float = Field(
-        description="Relevance score from 0 to 1, where 0 is Completely Irrelevant and 1 is Perfectly Relevant"
-    )
-
-
-class BlockRankings(BaseModel):
-    """Rank retrieved multiple text blocks relevance to a query."""
-
-    block_rankings: list[BlockRanking] = Field(
-        description="A list of text blocks and their associated relevance scores."
-    )
-
-
 def rerank_user_prompt(query: str, blocks: list[str]) -> str:
     formatted = "\n\n---\n\n".join(
         f'Block {i + 1}:\n\n"""\n{text}\n"""' for i, text in enumerate(blocks)
@@ -139,157 +91,6 @@ Here is the context:
 Here is the question:
 "{question}"
 """
-
-
-class NameAnswer(BaseModel):
-    step_by_step_analysis: str = Field(
-        description="Detailed step-by-step analysis of the answer with at least 5 steps and at least 150 words. Pay special attention to the wording of the question to avoid being tricked. Sometimes it seems that there is an answer in the context, but this is might be not the requested value, but only a similar one."
-    )
-    reasoning_summary: str = Field(
-        description="Concise summary of the step-by-step reasoning process. Around 50 words."
-    )
-    relevant_pages: list[int] = Field(
-        description="""
-List of page numbers containing information directly used to answer the question. Include only:
-- Pages with direct answers or explicit statements
-- Pages with key information that strongly supports the answer
-Do not include pages with only tangentially related information or weak connections to the answer.
-At least one page should be included in the list.
-"""
-    )
-    final_answer: str | Literal["N/A"] = Field(
-        description="""
-If it is a company name, should be extracted exactly as it appears in question.
-If it is a person name, it should be their full name.
-If it is a product name, it should be extracted exactly as it appears in the context.
-Without any extra information, words or comments.
-- Return 'N/A' if information is not available in the context
-"""
-    )
-
-
-class NumberAnswer(BaseModel):
-    step_by_step_analysis: str = Field(
-        description="""
-Detailed step-by-step analysis of the answer with at least 5 steps and at least 150 words.
-**Strict Metric Matching Required:**    
-
-1. Determine the precise concept the question's metric represents. What is it actually measuring?
-2. Examine potential metrics in the context. Don't just compare names; consider what the context metric measures.
-3. Accept ONLY if: The context metric's meaning *exactly* matches the target metric. Synonyms are acceptable; conceptual differences are NOT.
-4. Reject (and use 'N/A') if:
-    - The context metric covers more or less than the question's metric.
-    - The context metric is a related concept but not the *exact* equivalent (e.g., a proxy or a broader category).
-    - Answering requires calculation, derivation, or inference.
-    - Aggregation Mismatch: The question needs a single value but the context offers only an aggregated total
-5. No Guesswork: If any doubt exists about the metric's equivalence, default to `N/A`."
-"""
-    )
-    reasoning_summary: str = Field(
-        description="Concise summary of the step-by-step reasoning process. Around 50 words."
-    )
-    relevant_pages: list[int] = Field(
-        description="""
-List of page numbers containing information directly used to answer the question. Include only:
-- Pages with direct answers or explicit statements
-- Pages with key information that strongly supports the answer
-Do not include pages with only tangentially related information or weak connections to the answer.
-At least one page should be included in the list.
-"""
-    )
-    final_answer: float | int | Literal["N/A"] = Field(
-        description="""
-An exact metric number is expected as the answer.
-- Example for percentages:
-    Value from context: 58,3%
-    Final answer: 58.3
-
-Pay special attention to any mentions in the context about whether metrics are reported in units, thousands, or millions to adjust number in final answer with no changes, three zeroes or six zeroes accordingly.
-Pay attention if value wrapped in parentheses, it means that value is negative.
-
-- Example for negative values:
-    Value from context: (2,124,837) CHF
-    Final answer: -2124837
-
-- Example for numbers in thousands:
-    Value from context: 4970,5 (in thousands $)
-    Final answer: 4970500
-- Example for numbers in millions:
-    Value from context: 59,245 (in € million)
-    Final answer: 59245000000
-    The final answer is always the full number. Never return 59245 for a value stated in millions.
-
-- Return 'N/A' if metric provided is in a different currency than mentioned in the question
-    Example of value from context: 780000 USD, but question mentions EUR
-    Final answer: 'N/A'
-
-- Return 'N/A' if metric is not directly stated in context EVEN IF it could be calculated from other metrics in the context
-    Example: Requested metric: Dividend per Share; Only available metrics from context: Total Dividends Paid ($5,000,000), and Number of Outstanding Shares (1,000,000); Calculated DPS = Total Dividends / Outstanding Shares.
-    Final answer: 'N/A'
-
-- Return 'N/A' if information is not available in the context
-"""
-    )
-
-
-class BooleanAnswer(BaseModel):
-    step_by_step_analysis: str = Field(
-        description="Detailed step-by-step analysis of the answer with at least 5 steps and at least 150 words. Pay special attention to the wording of the question to avoid being tricked. Sometimes it seems that there is an answer in the context, but this is might be not the requested value, but only a similar one."
-    )
-    reasoning_summary: str = Field(
-        description="Concise summary of the step-by-step reasoning process. Around 50 words."
-    )
-    relevant_pages: list[int] = Field(
-        description="""
-List of page numbers containing information directly used to answer the question. Include only:
-- Pages with direct answers or explicit statements
-- Pages with key information that strongly supports the answer
-Do not include pages with only tangentially related information or weak connections to the answer.
-At least one page should be included in the list.
-"""
-    )
-    # Fixed a slip in the original description, which said to return False when the
-    # information IS in the context.
-    final_answer: bool = Field(
-        description="""
-A boolean value (True or False) extracted from the context that precisely answers the question.
-If the question asks whether something happened and the context has no information about it, return False.
-"""
-    )
-
-
-class NamesAnswer(BaseModel):
-    step_by_step_analysis: str = Field(
-        description="Detailed step-by-step analysis of the answer with at least 5 steps and at least 150 words. Pay special attention to the wording of the question to avoid being tricked. Sometimes it seems that there is an answer in the context, but this is might be not the requested entity, but only a similar one."
-    )
-    reasoning_summary: str = Field(
-        description="Concise summary of the step-by-step reasoning process. Around 50 words."
-    )
-    relevant_pages: list[int] = Field(
-        description="""
-List of page numbers containing information directly used to answer the question. Include only:
-- Pages with direct answers or explicit statements
-- Pages with key information that strongly supports the answer
-Do not include pages with only tangentially related information or weak connections to the answer.
-At least one page should be included in the list.
-"""
-    )
-    final_answer: list[str] | Literal["N/A"] = Field(
-        description="""
-Each entry should be extracted exactly as it appears in the context.
-
-If the question asks about positions (e.g., changes in positions), return ONLY position titles, WITHOUT names or any additional information. Appointments on new leadership positions also should be counted as changes in positions. If several changes related to position with same title are mentioned, return title of such position only once. Position title always should be in singular form.
-Example of answer ['Chief Technology Officer', 'Board Member', 'Chief Executive Officer']
-
-If the question asks about names, return ONLY the full names exactly as they are in the context.
-Example of answer ['Carly Kennedy', 'Brian Appelgate Jr.']
-
-If the question asks about new launched products, return ONLY the product names exactly as they are in the context. Candidates for new products or products in testing phase not counted as new launched products.
-Example of answer ['EcoSmart 2000', 'GreenTech Pro']
-
-- Return 'N/A' if information is not available in the context
-"""
-    )
 
 
 NAME_EXAMPLE = r"""
@@ -383,13 +184,11 @@ def build_answer_system_prompt(example: str) -> str:
     return ANSWER_INSTRUCTION.strip() + "\n\n---\n\n" + example.strip()
 
 
-AnswerKind = Literal["name", "number", "boolean", "names"]
-
 ANSWER_PROMPTS: dict[str, tuple[str, type[BaseModel]]] = {
-    "name": (build_answer_system_prompt(NAME_EXAMPLE), NameAnswer),
-    "number": (build_answer_system_prompt(NUMBER_EXAMPLE), NumberAnswer),
-    "boolean": (build_answer_system_prompt(BOOLEAN_EXAMPLE), BooleanAnswer),
-    "names": (build_answer_system_prompt(NAMES_EXAMPLE), NamesAnswer),
+    "name": (build_answer_system_prompt(NAME_EXAMPLE), ANSWER_SCHEMAS["name"]),
+    "number": (build_answer_system_prompt(NUMBER_EXAMPLE), ANSWER_SCHEMAS["number"]),
+    "boolean": (build_answer_system_prompt(BOOLEAN_EXAMPLE), ANSWER_SCHEMAS["boolean"]),
+    "names": (build_answer_system_prompt(NAMES_EXAMPLE), ANSWER_SCHEMAS["names"]),
 }
 
 
@@ -424,34 +223,6 @@ Here is the question:
 """
 
 
-def _web_schema(kind_schema: type[BaseModel]) -> type[BaseModel]:
-    """Web answer schema for one answer type, reusing that type's final_answer field."""
-    final = kind_schema.model_fields["final_answer"]
-    return create_model(
-        f"Web{kind_schema.__name__}",
-        step_by_step_analysis=(
-            str,
-            Field(description="Step-by-step analysis of the search results, at least 3 steps."),
-        ),
-        reasoning_summary=(
-            str,
-            Field(description="Concise summary of the reasoning. Around 50 words."),
-        ),
-        used_results=(
-            list[int],
-            Field(
-                description="Numbers of the search results the answer is based on. Empty if the answer is N/A."
-            ),
-        ),
-        final_answer=(final.annotation, Field(description=final.description)),
-    )
-
-
-WEB_ANSWER_SCHEMAS: dict[str, type[BaseModel]] = {
-    kind: _web_schema(schema) for kind, (_, schema) in ANSWER_PROMPTS.items()
-}
-
-
 # ---------------------------------------------------------------------------
 # Answer type classification: for free-form questions that come without a kind
 # ---------------------------------------------------------------------------
@@ -466,7 +237,3 @@ You classify a question about a company by the type of answer it expects.
 
 If several types fit, choose the most specific one the question asks for.
 """
-
-
-class QuestionKind(BaseModel):
-    kind: Literal["number", "boolean", "name", "names"]

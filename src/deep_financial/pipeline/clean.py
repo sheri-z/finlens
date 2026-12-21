@@ -12,11 +12,13 @@ The few regexes below handle what export options cannot: symbol-font leftovers (
 codes, private-use glyphs, the replacement character), dot leaders and extra whitespace.
 
 It also flags documents with a broken text layer (glyph codes, garbled words).
-Those should be re-parsed with `deep_financial.parse --ocr`, which replaces broken pages with OCR.
+Those should be re-parsed with `deep_financial.pipeline.parse --ocr`, which replaces broken
+pages with OCR.
 
 Usage:
-    uv run python -m deep_financial.clean            # skips reports that are already cleaned
-    uv run python -m deep_financial.clean --force    # clean everything again
+    # skips reports that are already cleaned
+    uv run python -m deep_financial.pipeline.clean
+    uv run python -m deep_financial.pipeline.clean --force    # clean everything again
 """
 
 import argparse
@@ -85,7 +87,7 @@ def main() -> None:
     args = parser.parse_args()
     paths = sorted(PARSED_DIR.glob("*.docling.json"))
     if not paths:
-        raise SystemExit(f"nothing in {PARSED_DIR}; run deep_financial.parse first")
+        raise SystemExit(f"nothing in {PARSED_DIR}; run deep_financial.pipeline.parse first")
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
 
     for path in paths:

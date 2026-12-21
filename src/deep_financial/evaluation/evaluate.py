@@ -25,9 +25,11 @@ Each run is saved to data/erc2/runs/<name>.json with the settings used, so diffe
 configurations can be compared later.
 
 Usage:
-    uv run python -m deep_financial.evaluate                 # saved as runs/<timestamp>.json
-    uv run python -m deep_financial.evaluate --name baseline
-    uv run python -m deep_financial.evaluate --name baseline --repeat 3   # mean, min, max
+    # saved as runs/<timestamp>.json
+    uv run python -m deep_financial.evaluation.evaluate
+    uv run python -m deep_financial.evaluation.evaluate --name baseline
+    # mean, min, max
+    uv run python -m deep_financial.evaluation.evaluate --name baseline --repeat 3
 """
 
 import argparse
@@ -36,11 +38,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from deep_financial import retrieve
-from deep_financial.answer import answer
 from deep_financial.config import get_settings
+from deep_financial.core.telemetry import start_request
 from deep_financial.paths import DATA_DIR, RUNS_DIR
-from deep_financial.telemetry import start_request
+from deep_financial.service import retrieval
+from deep_financial.service.answering import answer
 
 WORKERS = 4
 
@@ -226,10 +228,10 @@ def settings_snapshot() -> dict:
         "llm_model": s.llm_model,
         "answer_model": s.answer_model,
         "embedding_model": s.embedding_model,
-        "sample_chunks": retrieve.SAMPLE_CHUNKS,
-        "top_pages": retrieve.TOP_PAGES,
-        "rerank_batch": retrieve.RERANK_BATCH,
-        "llm_weight": retrieve.LLM_WEIGHT,
+        "sample_chunks": retrieval.SAMPLE_CHUNKS,
+        "top_pages": retrieval.TOP_PAGES,
+        "rerank_batch": retrieval.RERANK_BATCH,
+        "llm_weight": retrieval.LLM_WEIGHT,
         "hybrid_search": s.hybrid_search,
     }
 

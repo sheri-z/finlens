@@ -6,11 +6,13 @@ cleaned, tagged (one LLM call) and embedded. For a 150-page report this takes a 
 and costs a few cents, instead of about an hour for the 100-report knowledge base.
 
 Usage:
-    uv run python -m deep_financial.update add report.pdf --name "Acme Corp." --currency USD \\
+    uv run python -m deep_financial.pipeline.update add report.pdf --name "Acme Corp." \
+        --currency USD \\
         --industry Technology
-    uv run python -m deep_financial.update add new.pdf --name "Acme Corp." --currency USD \\
+    uv run python -m deep_financial.pipeline.update add new.pdf --name "Acme Corp." \
+        --currency USD \\
         --industry Technology --replaces 0279901b          # a newer report of the same company
-    uv run python -m deep_financial.update remove 0279901b
+    uv run python -m deep_financial.pipeline.update remove 0279901b
 
 A running API keeps the old knowledge base in memory. Call POST /reload (or restart it) after
 the update. Use RAG_DATA_DIR to pick the knowledge base, as for the other commands.
@@ -23,8 +25,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from deep_financial.build import run_stage
 from deep_financial.paths import CLEAN_DIR, DATA_DIR, INDEX_DIR, PAGES_DIR, PARSED_DIR, PDF_DIR
+from deep_financial.pipeline.build import run_stage
 
 SUBSET_PATH = DATA_DIR / "subset.csv"
 REQUIRED_COLUMNS = ["sha1", "cur", "company_name", "major_industry"]

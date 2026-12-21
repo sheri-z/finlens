@@ -18,7 +18,8 @@ the answer is N/A.
 References are all pages cited for any of the companies, like the original.
 
 Usage:
-    uv run python -m deep_financial.compare "Which of the companies had the lowest total assets in EUR \\
+    uv run python -m deep_financial.service.comparison \\
+        "Which of the companies had the lowest total assets in EUR \\
         at the end of the period listed in annual report: "A", "B"? ..."
 """
 
@@ -26,23 +27,16 @@ import argparse
 import contextvars
 import re
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 
-from deep_financial.answer import Answer, answer
-from deep_financial.router import Company, route
+from deep_financial.model.domain import Answer, Company, Comparison
+from deep_financial.service.answering import answer
+from deep_financial.service.routing import route
 
 PATTERN = re.compile(
     r"which of the companies had the (?P<direction>lowest|highest) "
     r"(?P<metric>.+?) in (?P<currency>[A-Z]{3})\b",
     re.IGNORECASE,
 )
-
-
-@dataclass(frozen=True)
-class Comparison:
-    direction: str  # "lowest" or "highest"
-    metric: str  # for example "total assets"
-    currency: str  # for example "EUR"
 
 
 def parse_comparison(question: str) -> Comparison | None:

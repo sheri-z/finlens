@@ -16,8 +16,9 @@ Output in the data directory (data/erc2 by default, see deep_financial.paths):
     answers_ilya.json          the winning system's answers to the same questions
 
 Usage:
-    uv run python -m deep_financial.download
-    RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.download --all --pdf-source pdfs
+    uv run python -m deep_financial.pipeline.download
+    RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.pipeline.download --all \
+        --pdf-source pdfs
 """
 
 import argparse

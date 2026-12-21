@@ -3,8 +3,8 @@ import os
 
 import pytest
 
-from deep_financial import update
 from deep_financial.paths import is_fresh
+from deep_financial.pipeline import update
 
 
 def touch(path, mtime):

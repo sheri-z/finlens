@@ -9,38 +9,21 @@ saw are dropped. (The original also padded references to at least 2 pages, a sco
 tactic for the competition, which is left out here.)
 
 Usage:
-    uv run python -m deep_financial.answer --kind boolean "Did AA Limited announce new product launches?"
+    uv run python -m deep_financial.service.answering \
+        --kind boolean "Did AA Limited announce new product launches?"
 """
 
 import argparse
 import re
-from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 
 from deep_financial.config import get_openai, get_settings
-from deep_financial.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT, AnswerKind
-from deep_financial.retrieve import RetrievedPage, retrieve
-from deep_financial.router import route
-from deep_financial.telemetry import record_usage, timed
-
-
-@dataclass
-class Answer:
-    question: str
-    kind: str
-    value: str | float | int | bool | list[str]
-    references: list[dict] = field(default_factory=list)  # [{"sha1", "page"}]
-    reasoning_summary: str = ""
-    step_by_step_analysis: str = ""
-    company: str | None = None
-    retrieved_pages: list[int] = field(default_factory=list)
-    dropped_pages: list[int] = field(default_factory=list)  # cited but not retrieved
-    source: str = "knowledge_base"  # or "web"
-    web_sources: list[dict] = field(default_factory=list)  # [{"title", "url"}] for web answers
-
-    def to_dict(self) -> dict:
-        return asdict(self)
-
+from deep_financial.core.telemetry import record_usage, timed
+from deep_financial.model.domain import Answer, RetrievedPage
+from deep_financial.prompts import ANSWER_PROMPTS, ANSWER_USER_PROMPT
+from deep_financial.schema import AnswerKind
+from deep_financial.service.retrieval import retrieve
+from deep_financial.service.routing import route
 
 UNIT_PHRASE = re.compile(
     r"\([^)\n|]{0,20}\b(?:in\s+)?(?:thousands?|millions?|billions?)\b[^)\n|]{0,30}\)"
@@ -131,7 +114,10 @@ def answer(question: str, kind: AnswerKind) -> Answer:
     """Answer from the knowledge base only (used by the evaluation)."""
     companies = route(question)
     if len(companies) > 1:
-        from deep_financial.compare import answer_comparison, parse_comparison  # avoids a cycle
+        from deep_financial.service.comparison import (  # avoids a cycle
+            answer_comparison,
+            parse_comparison,
+        )
 
         if parse_comparison(question):
             return answer_comparison(question, companies)

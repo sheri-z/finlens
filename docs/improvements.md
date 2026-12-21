@@ -103,7 +103,7 @@ pages; cache answers by question.
   would show more.
 - RAGAS: Faithfulness 0.74 and Answer Relevancy 0.75 on 45 answers. The responses are a short
   summary plus a number, so these metrics have little to judge. The citation check
-  (`grounding.py`) did not separate right from wrong answers either.
+  (`evaluation/grounding.py`) did not separate right from wrong answers either.
 
 ## 6. Parsing
 

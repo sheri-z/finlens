@@ -16,7 +16,7 @@ knowledge base in 15.6 s (38,707 tokens, $0.0067), including the cold start.
 
 | Part | Size | Why |
 |---|---|---|
-| Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `deep_financial.api` |
+| Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `deep_financial.main` |
 | Knowledge base: `indexes/`, `pages_clean/`, `metadata.json` | 445 MB for 100 reports | What retrieval reads at run time |
 | Not included: PDFs, `parsed/`, `pages/` | 1.3 GB | Only needed to build the knowledge base |
 
@@ -91,7 +91,7 @@ To remove everything: `gcloud run services delete deep-financial --region asia-e
 Without Docker, using the same commands as the Dockerfile:
 
 - `uv sync --frozen --no-default-groups --no-editable` into a clean environment: 145 MB.
-  `deep_financial.api` and `deep_financial.mcp_server` import in it.
+  `deep_financial.main` and `deep_financial.service.web_search_server` import in it.
 - That environment served the packaged knowledge base (`RAG_DATA_DIR=deploy/kb`), listened on all
   addresses with `API_HOST=0.0.0.0`, listed 100 companies and answered a question from the
   knowledge base (38,682 tokens, $0.0067, 19.6 s).

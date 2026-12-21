@@ -15,7 +15,7 @@ An answer that fails is not necessarily wrong (the model may combine figures fro
 the page may spell the name differently). It is a warning to look at.
 
 Usage:
-    uv run python -m deep_financial.grounding --run full-100-final
+    uv run python -m deep_financial.evaluation.grounding --run full-100-final
 """
 
 import argparse
