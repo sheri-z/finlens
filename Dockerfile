@@ -29,9 +29,9 @@ RUN uv sync --frozen --no-default-groups --no-editable
 # tiktoken downloads its vocabulary on first use. Fetch it now, not when the first request arrives.
 RUN /app/.venv/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"
 
-COPY deploy/kb /app/data/kb
-
+# Milvus Lite writes next to its data (a lock file, its own logs), so the service user must own it.
 RUN useradd --create-home app && mkdir /app/logs && chown app /app/logs
+COPY --chown=app:app deploy/kb /app/data/kb
 USER app
 
 EXPOSE 8000

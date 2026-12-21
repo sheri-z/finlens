@@ -6,11 +6,14 @@
 set -eu
 SRC="${1:-data/erc2_full}"
 DEST="deploy/kb"
-for need in metadata.json indexes pages_clean; do
+for need in metadata.json indexes pages_clean milvus.db; do
   [ -e "$SRC/$need" ] || { echo "$SRC/$need not found; build the knowledge base first" >&2; exit 1; }
 done
 rm -rf "$DEST"
 mkdir -p "$DEST"
 cp "$SRC/metadata.json" "$DEST/"
-cp -R "$SRC/indexes" "$SRC/pages_clean" "$DEST/"
+mkdir -p "$DEST/indexes"
+cp "$SRC"/indexes/*.chunks.json "$DEST/indexes/"   # the text of the chunks (the .faiss files are not needed)
+cp -R "$SRC/pages_clean" "$SRC/milvus.db" "$DEST/"
+rm -f "$DEST/milvus.db/LOCK"                       # Milvus Lite creates it again
 du -sh "$DEST"

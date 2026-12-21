@@ -1,15 +1,14 @@
-"""Chunk cleaned pages, embed them, and build one FAISS index per company.
+"""Chunk cleaned pages, embed them, and store the vectors in Milvus, one collection per company.
 
 Following the original approach:
     - chunks never cross page boundaries, and each chunk records its page number,
       so retrieval can later expand a hit to its full parent page
     - 300-token chunks with 50-token overlap, split recursively on Markdown structure
-    - one IndexFlatIP per report: exact search, and inner product equals cosine
-      similarity because OpenAI embeddings are unit length
-
-Output in data/erc2/indexes/:
-    <sha1>.faiss         vectors, row i belongs to chunk i
-    <sha1>.chunks.json   [{"id", "page", "text"}]
+    - one Milvus collection per report (`service/vector_store.py`): exact search, and inner
+      product equals cosine similarity because OpenAI embeddings are unit length
+Output:
+    milvus.db                   the vectors (Milvus Lite); row i belongs to chunk i
+    indexes/<sha1>.chunks.json  [{"id", "page", "text"}], the text of every chunk
 
 Usage:
     # skips reports whose index is up to date
@@ -20,18 +19,16 @@ Usage:
 import argparse
 import json
 
-import faiss
 import numpy as np
 import tiktoken
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 
-from deep_financial.config import get_openai, get_settings
-from deep_financial.core.telemetry import record_usage
 from deep_financial.paths import CLEAN_DIR, INDEX_DIR, is_fresh
+from deep_financial.service import vector_store
+from deep_financial.service.embedding import embed
 
 CHUNK_TOKENS = 300
 OVERLAP_TOKENS = 50
-EMBED_BATCH = 256  # inputs per request, well below the API limits
 EMBED_PRICE_PER_M = 0.02  # USD per 1M tokens, text-embedding-3-small
 
 ENCODING = tiktoken.get_encoding("cl100k_base")  # tokenizer of the embedding models
@@ -52,26 +49,8 @@ def chunk_pages(pages: list[dict]) -> list[dict]:
     return chunks
 
 
-def embed(texts: list[str]) -> np.ndarray:
-    client, model = get_openai(), get_settings().embedding_model
-    vectors = []
-    for start in range(0, len(texts), EMBED_BATCH):
-        response = client.embeddings.create(model=model, input=texts[start : start + EMBED_BATCH])
-        record_usage("embed", model, response.usage)
-        vectors.extend(item.embedding for item in response.data)
-    return np.array(vectors, dtype="float32")
-
-
-def build_index(vectors: np.ndarray) -> faiss.Index:
-    index = faiss.IndexFlatIP(vectors.shape[1])
-    index.add(vectors)
-    return index
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--force", action="store_true", help="embed reports that are already done")
-    args = parser.parse_args()
+def ingest_all(force: bool = False) -> int:
+    """Chunk, embed and store every report that is new or changed. Returns the tokens embedded."""
     paths = sorted(CLEAN_DIR.glob("*.json"))
     if not paths:
         raise SystemExit(f"nothing in {CLEAN_DIR}; run deep_financial.pipeline.clean first")
@@ -80,8 +59,11 @@ def main() -> None:
     total_tokens = 0
     for path in paths:
         sha1 = path.stem
-        outputs = [INDEX_DIR / f"{sha1}.faiss", INDEX_DIR / f"{sha1}.chunks.json"]
-        if not args.force and is_fresh(outputs, [path]):
+        chunks_path = INDEX_DIR / f"{sha1}.chunks.json"
+        up_to_date = is_fresh([chunks_path], [path]) and vector_store.has_report(
+            sha1, len(json.loads(chunks_path.read_text()))
+        )
+        if not force and up_to_date:
             print(f"{sha1[:8]}  skip (index is up to date)")
             continue
         pages = json.loads(path.read_text())["pages"]
@@ -90,16 +72,22 @@ def main() -> None:
         total_tokens += sum(tokens)
 
         vectors = embed([c["text"] for c in chunks])
-        faiss.write_index(build_index(vectors), str(INDEX_DIR / f"{sha1}.faiss"))
-        (INDEX_DIR / f"{sha1}.chunks.json").write_text(
-            json.dumps(chunks, ensure_ascii=False, indent=2)
-        )
+        vector_store.store_report(sha1, vectors, [c["page"] for c in chunks])
+        chunks_path.write_text(json.dumps(chunks, ensure_ascii=False, indent=2))
         print(
             f"{sha1[:8]}  {len(pages):>4} pages  {len(chunks):>5} chunks  "
             f"tokens/chunk avg={np.mean(tokens):.0f} max={max(tokens)}"
         )
 
     print(f"embedded {total_tokens:,} tokens, about ${total_tokens / 1e6 * EMBED_PRICE_PER_M:.3f}")
+    return total_tokens
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--force", action="store_true", help="embed reports that are already done")
+    args = parser.parse_args()
+    ingest_all(force=args.force)
 
 
 if __name__ == "__main__":

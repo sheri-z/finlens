@@ -6,7 +6,7 @@ The knowledge base is the 100 annual reports of round 2 of the
 scored against the organizers' manually proofread gold answers. The winner's answers from
 [IlyaRice/RAG-Challenge-2](https://github.com/IlyaRice/RAG-Challenge-2) (MIT) serve as a second reference.
 Pipeline: Docling parsing (OCR for broken text layers) -> cleaning -> LLM tagging -> 300-token chunks in
-one FAISS index per company -> company routing by regular expression -> vector search -> LLM reranking ->
+one Milvus collection per company -> company routing by regular expression -> vector search -> LLM reranking ->
 answer by type with page references; comparison questions are split per company. Served by FastAPI, with a
 LangGraph workflow and a web-search fallback over MCP. It runs on Google Cloud Run.
 
@@ -22,7 +22,7 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 - [x] Project skeleton, download of the dataset with gold answers
 - [x] Parsing (Docling, page numbers and tables kept), OCR for broken text layers, cleaning
 - [x] Tagging: LLM-extracted metadata, company routing list
-- [x] Ingestion: 300-token chunks (50 overlap), one FAISS index per company
+- [x] Ingestion: 300-token chunks (50 overlap), one Milvus collection per company (Milvus Lite)
 - [x] Retrieval: company routing -> vector search -> parent page -> LLM reranking (4 pages per request)
 - [x] Answering by type with structured output and page references; unit hints and unit reconciliation
 - [x] Questions that compare several companies (split per company, currency pre-filter)
@@ -127,6 +127,8 @@ src/deep_financial/
   service/         the logic of answering a question
     routing.py     which company a question is about (regular expressions)
     retrieval.py   vector search, page expansion, LLM reranking
+    vector_store.py   the Milvus collections: store a report, search, read vectors back
+    embedding.py   text to vectors with the embedding model
     answering.py   answer by type, check the cited pages, unit correction
     comparison.py  questions that compare several companies
     knowledge_base.py   reload the knowledge base, update it in the background
@@ -201,8 +203,8 @@ The 8 multi-company comparison questions are not part of this 5-report set: none
 uv run python -m deep_financial.pipeline.build                                   # the 5 reports
 RAG_DATA_DIR=data/erc2_full uv run python -m deep_financial.pipeline.build --all --pdf-source pdfs   # all 100
 ```
-Runs download, parse, clean, tag and ingest, each as its own process (torch and FAISS must not share
-one on macOS), and times every stage. `build.log` in the data directory has everything the stages
+Runs download, parse, clean, tag and ingest, each as its own process (parsing is the heavy stage and
+uses torch), and times every stage. `build.log` in the data directory has everything the stages
 printed (follow a long run with `tail -f`), and `build_report.json` has seconds per stage, pages,
 chunks, embedding tokens and the cost estimate. A failing stage stops the build; running the same
 command again continues, because parsing skips what is done.
@@ -291,14 +293,14 @@ prefer the longest name.
 uv run python -m deep_financial.pipeline.ingest
 ```
 
-Writes `data/erc2/indexes/<sha1>.faiss` and `<sha1>.chunks.json` (chunk id, page number, text).
+Writes the vectors to Milvus (`milvus.db` in the data directory, one collection `report_<sha1>` per report, row id = chunk id) and the text to `indexes/<sha1>.chunks.json` (chunk id, page number, text).
 
 - Chunks never cross page boundaries and record their page number, so a hit can be expanded
   to its full parent page during retrieval.
 - 300-token chunks with 50-token overlap, split by LangChain's `RecursiveCharacterTextSplitter`
   on Markdown structure (headings, paragraphs, lines), measured with the `cl100k_base` tokenizer.
-- `text-embedding-3-small`, one `IndexFlatIP` per company. Flat means exact search, and inner
-  product equals cosine similarity because OpenAI embeddings are unit length.
+- `text-embedding-3-small`, one Milvus collection per company with a flat index and the inner product
+  metric: exact search, and inner product equals cosine similarity because OpenAI embeddings are unit length.
 
 | Report | Pages | Chunks |
 |---|---|---|

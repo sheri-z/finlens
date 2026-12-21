@@ -1,5 +1,7 @@
 """Pure helpers from the offline pipeline and the API."""
 
+from pathlib import Path
+
 import pytest
 from fastapi import HTTPException
 
@@ -114,3 +116,33 @@ def test_reconcile_units_leaves_correct_or_unrelated_values_alone():
     assert reconcile_units(5000000, said) == 5000000  # no matching digits
     assert reconcile_units("N/A", said) == "N/A"
     assert reconcile_units(True, said) is True
+
+
+def test_project_root_is_found_by_pyproject_not_by_a_fixed_depth(tmp_path):
+    from deep_financial.paths import PROJECT_ROOT, find_project_root
+
+    # checkout layout: <root>/src/package/module.py
+    (tmp_path / "pyproject.toml").write_text("")
+    module = tmp_path / "src" / "package" / "module.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("")
+    assert find_project_root(module) == tmp_path
+    # container layout: <root>/.venv/lib/python3.12/site-packages/package/module.py
+    installed = (
+        tmp_path / ".venv" / "lib" / "python3.12" / "site-packages" / "package" / "module.py"
+    )
+    installed.parent.mkdir(parents=True)
+    installed.write_text("")
+    assert find_project_root(installed) == tmp_path
+    # this very checkout
+    assert (PROJECT_ROOT / "pyproject.toml").exists()
+
+
+def test_with_no_pyproject_the_working_directory_is_used(tmp_path, monkeypatch):
+    from deep_financial.paths import find_project_root
+
+    monkeypatch.chdir(tmp_path)
+    lonely = tmp_path / "x" / "y.py"
+    lonely.parent.mkdir()
+    lonely.write_text("")
+    assert find_project_root(lonely) == Path.cwd()

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from deep_financial.core.log import log_event
 from deep_financial.router.deps import require_api_key
 from deep_financial.schema import CompanyInfo, ReloadResponse, UpdateStatus
-from deep_financial.service import knowledge_base
+from deep_financial.service import knowledge_base, vector_store
 from deep_financial.service.routing import companies
 
 router = APIRouter()
@@ -18,6 +18,25 @@ logger = logging.getLogger("deep_financial.system")
 @router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@router.get("/ready")
+def ready() -> dict:
+    """Can the service answer? Reads the company list and opens the vector database (no OpenAI).
+
+    /health only says the process is up. This one is for a deployment check: it fails with 503 when
+    the database is missing, locked or empty.
+    """
+    try:
+        known = companies()
+        vector_store.warm(known[0].sha1)
+        stored = vector_store.stored_reports()
+    except Exception as exc:
+        log_event(logger, logging.ERROR, "ready.failed", error=f"{type(exc).__name__}: {exc}")
+        raise HTTPException(503, "the knowledge base is not ready") from None
+    if not stored:
+        raise HTTPException(503, "the vector database has no reports")
+    return {"status": "ok", "companies": len(known), "vector_reports": len(stored)}
 
 
 @router.get("/companies", dependencies=[Depends(require_api_key)])

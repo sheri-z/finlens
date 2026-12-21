@@ -9,13 +9,13 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "ddgs>=9.16.1",
-    "faiss-cpu>=1.16.0",
     "fastapi>=0.163.1",
     "langchain-mcp-adapters>=0.3.2",
     "langchain-text-splitters>=1.1.3",
     "langgraph>=1.2.22",
     "mcp>=1.24,<2",
     "numpy>=2.5.5",
+    "pymilvus[milvus_lite]>=2.6",
     "openai>=3.52.0",
     "pydantic-settings>=2.16.3",
     "tiktoken>=0.14.0",

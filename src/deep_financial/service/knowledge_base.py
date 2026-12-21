@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 
 from deep_financial.core.log import log_event
 from deep_financial.model.domain import UpdateJob
+from deep_financial.pipeline.ingest import ingest_all
 from deep_financial.pipeline.update import UpdateFailed, refresh
 from deep_financial.service import retrieval, routing
 
@@ -68,7 +69,7 @@ def _run_update() -> None:
         log_event(logger, logging.INFO, "update.stage_ok", stage=stage, seconds=result["seconds"])
 
     try:
-        refresh(on_stage=on_stage)
+        refresh(on_stage=on_stage, ingest=ingest_all)
         companies = reload()
     except UpdateFailed as exc:
         _finish("failed", error=str(exc))

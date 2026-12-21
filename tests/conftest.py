@@ -38,3 +38,14 @@ def routing_metadata(tmp_path, monkeypatch):
     routing._patterns.cache_clear()
     yield
     routing._patterns.cache_clear()
+
+
+@pytest.fixture
+def vector_db(tmp_path, monkeypatch):
+    """An empty Milvus Lite database in a temporary folder, instead of the real one."""
+    from deep_financial.service import vector_store
+
+    vector_store.reset()
+    monkeypatch.setattr(vector_store, "MILVUS_PATH", tmp_path / "milvus.db")
+    yield
+    vector_store.reset()

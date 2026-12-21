@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from deep_financial.main import app
 from deep_financial.pipeline.update import UpdateFailed
-from deep_financial.service import knowledge_base
+from deep_financial.service import knowledge_base, vector_store
 
 HEADERS = {"X-API-Key": "test-api-key"}  # set in conftest.py
 
@@ -52,7 +52,7 @@ def test_parse_runs_in_the_background_and_reloads_when_done(client, monkeypatch)
     stages = []
     monkeypatch.setattr(knowledge_base, "parsing_available", lambda: True)
 
-    def fake_refresh(on_stage):
+    def fake_refresh(on_stage, ingest=None):
         for stage in ["parse", "clean", "tag", "ingest"]:
             stages.append(stage)
             on_stage(stage, {"seconds": 0.0})
@@ -72,7 +72,7 @@ def test_parse_runs_in_the_background_and_reloads_when_done(client, monkeypatch)
 def test_a_failed_stage_is_reported_and_does_not_reload(client, monkeypatch):
     monkeypatch.setattr(knowledge_base, "parsing_available", lambda: True)
 
-    def failing_refresh(on_stage):
+    def failing_refresh(on_stage, ingest=None):
         raise UpdateFailed("stage 'parse' failed; see build.log")
 
     monkeypatch.setattr(knowledge_base, "refresh", failing_refresh)
@@ -89,3 +89,17 @@ def test_a_second_update_is_refused_while_one_runs(client, monkeypatch):
     knowledge_base._job.state = "running"
     response = client.post("/reload?parse=true", headers=HEADERS)
     assert response.status_code == 409
+
+
+def test_ready_is_503_while_the_vector_database_is_empty(client, vector_db):
+    assert client.get("/ready").status_code == 503
+
+
+def test_ready_checks_the_company_list_and_the_vector_database(client, vector_db):
+    import numpy as np
+
+    for sha1 in ("aa" * 20, "bb" * 20, "cc" * 20):  # the reports of the routing_metadata fixture
+        vector_store.store_report(sha1, np.eye(3, dtype="float32"), [1, 1, 2])
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "companies": 3, "vector_reports": 3}

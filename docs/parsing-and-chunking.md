@@ -5,7 +5,7 @@ How an annual report becomes searchable text. All numbers are from the 100-repor
 
 ```
 PDF -> parse (Docling) -> pages/ (Markdown per page) -> clean -> pages_clean/
-    -> chunk (300 tokens, 50 overlap) -> embed -> FAISS index + chunks.json
+    -> chunk (300 tokens, 50 overlap) -> embed -> Milvus (vectors) + chunks.json (text)
 ```
 
 ## 1. Parsing with Docling

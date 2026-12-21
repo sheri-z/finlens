@@ -21,7 +21,6 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
-import faiss
 import numpy as np
 
 from deep_financial.config import get_openai, get_settings
@@ -29,21 +28,17 @@ from deep_financial.core.log import log_event
 from deep_financial.core.telemetry import record_usage, timed
 from deep_financial.model.domain import RetrievedPage
 from deep_financial.paths import CLEAN_DIR, INDEX_DIR
-from deep_financial.pipeline.ingest import embed
 from deep_financial.prompts import RERANK_SYSTEM_PROMPT, rerank_user_prompt
 from deep_financial.schema import BlockRankings
+from deep_financial.service import vector_store
 from deep_financial.service.bm25 import BM25, keyword_query, rrf
+from deep_financial.service.embedding import embed
 from deep_financial.service.routing import route
 
 SAMPLE_CHUNKS = 30  # chunks taken from vector search before reranking
 TOP_PAGES = 10  # pages returned after reranking
 RERANK_BATCH = 4  # pages per reranking request (the original used 2, see docs/improvements.md)
 RERANK_WORKERS = 8
-
-
-@lru_cache
-def _index(sha1: str) -> faiss.Index:
-    return faiss.read_index(str(INDEX_DIR / f"{sha1}.faiss"))
 
 
 @lru_cache
@@ -67,7 +62,7 @@ logger = logging.getLogger("deep_financial.retrieval")
 
 def clear_caches() -> None:
     """Forget loaded indexes and pages, so the next question reads the files again."""
-    for loader in (_index, _chunks, _pages, _bm25):
+    for loader in (_chunks, _pages, _bm25):
         loader.cache_clear()
 
 
@@ -83,21 +78,24 @@ def hybrid_search(
     A page is ranked by its best fused chunk. Its vector_score stays a cosine similarity (the
     reranking blend needs that scale), so BM25-only chunks are scored against the query vector.
     """
-    index, chunks = _index(sha1), _chunks(sha1)
-    _, ids = index.search(query_vector.reshape(1, -1), k)
-    vector_ids = [int(i) for i in ids[0] if i >= 0]
+    chunks = _chunks(sha1)
+    vector_hits = vector_store.search(sha1, query_vector, k)
+    cosine = {hit.chunk_id: hit.score for hit in vector_hits}
     keyword_ids = [i for i, _ in _bm25(sha1).top(keyword_query(query, company_names), k)]
-    fused = [i for i, _ in rrf([vector_ids, keyword_ids])][:k]
+    fused = [i for i, _ in rrf([[h.chunk_id for h in vector_hits], keyword_ids])][:k]
+    missing = [i for i in fused if i not in cosine]  # found by keywords only
+    if missing:
+        for i, vector in zip(missing, vector_store.vectors_of(sha1, missing)):
+            cosine[i] = float(vector @ query_vector)
     pages = _pages(sha1)
     best: dict[int, float] = {}  # page -> best cosine among its fused chunks
     hits: dict[int, list[int]] = {}  # page -> ids of the chunks that hit it
     order: list[int] = []  # pages in fused rank order
     for i in fused:
         page = chunks[i]["page"]
-        cosine = float(index.reconstruct(i) @ query_vector)
         if page not in best:
             order.append(page)
-        best[page] = max(best.get(page, -1.0), cosine)
+        best[page] = max(best.get(page, -1.0), cosine[i])
         hits.setdefault(page, []).append(i)
     return [RetrievedPage(sha1, p, pages[p], best[p], chunk_ids=hits[p]) for p in order]
 
@@ -106,15 +104,11 @@ def vector_search(
     sha1: str, query_vector: np.ndarray, k: int = SAMPLE_CHUNKS
 ) -> list[RetrievedPage]:
     """Top-k chunks, expanded to their parent pages (best chunk score per page)."""
-    scores, ids = _index(sha1).search(query_vector.reshape(1, -1), k)
     best: dict[int, float] = {}
     hits: dict[int, list[int]] = {}  # page -> ids of the chunks that hit it
-    for score, i in zip(scores[0], ids[0]):
-        if i < 0:  # fewer than k chunks in the index
-            continue
-        page = _chunks(sha1)[i]["page"]
-        best[page] = max(best.get(page, -1.0), float(score))
-        hits.setdefault(page, []).append(int(i))
+    for hit in vector_store.search(sha1, query_vector, k):
+        best[hit.page] = max(best.get(hit.page, -1.0), hit.score)
+        hits.setdefault(hit.page, []).append(hit.chunk_id)
     pages = _pages(sha1)
     results = [RetrievedPage(sha1, p, pages[p], s, chunk_ids=hits[p]) for p, s in best.items()]
     return sorted(results, key=lambda r: r.score, reverse=True)

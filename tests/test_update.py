@@ -1,10 +1,12 @@
 import csv
 import os
 
+import numpy as np
 import pytest
 
 from deep_financial.paths import is_fresh
 from deep_financial.pipeline import update
+from deep_financial.service import vector_store
 
 
 def touch(path, mtime):
@@ -27,7 +29,7 @@ def test_is_fresh_is_false_when_an_output_is_missing(tmp_path):
 
 
 @pytest.fixture
-def kb(tmp_path, monkeypatch):
+def kb(tmp_path, monkeypatch, vector_db):
     """An empty knowledge base folder, with every path of update.py redirected to it."""
     dirs = {name: tmp_path / name for name in ("pdf", "parsed", "pages", "clean", "index")}
     for d in dirs.values():
@@ -65,9 +67,17 @@ def test_unregister_deletes_files_and_the_row(kb, tmp_path):
     pdf.write_bytes(b"to be removed")
     sha1 = update.register(pdf, "Acme Corp.", "USD", "Technology")
     (kb["clean"] / f"{sha1}.json").write_text("{}")
-    (kb["index"] / f"{sha1}.faiss").write_text("x")
+    (kb["index"] / f"{sha1}.chunks.json").write_text("[]")
+    vectors = np.eye(4, dtype="float32")
+    vector_store.store_report(sha1, vectors, [1, 1, 2, 2])
     deleted = update.unregister(sha1)
-    assert set(deleted) == {f"{sha1}.pdf", f"{sha1}.json", f"{sha1}.faiss"}
+    assert set(deleted) == {
+        f"{sha1}.pdf",
+        f"{sha1}.json",
+        f"{sha1}.chunks.json",
+        f"{sha1}: vectors in the vector database",
+    }
+    assert not vector_store.has_report(sha1)
     assert update.read_subset()[1] == []
     assert not list(kb["pdf"].iterdir())
 

@@ -1,8 +1,8 @@
 """Build the knowledge base: download, parse, clean, tag, ingest, with timing for each stage.
 
 Each stage runs as its own process (`python -m deep_financial.pipeline.<stage>`). That keeps
-torch (parse) and FAISS (ingest) out of one process, where their OpenMP runtimes crash each
-other on macOS.
+torch (parse) out of the processes that search or write vectors, where its OpenMP runtime
+crashed FAISS on macOS (FAISS is gone, the separation stays: parsing is the heavy stage).
 
 Output next to the data, in the data directory (see deep_financial.paths):
     build.log          everything the stages printed, to follow a long run with `tail -f`

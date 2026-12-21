@@ -23,11 +23,13 @@ import csv
 import hashlib
 import shutil
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from deep_financial.paths import CLEAN_DIR, DATA_DIR, INDEX_DIR, PAGES_DIR, PARSED_DIR, PDF_DIR
 from deep_financial.pipeline.build import run_stage
+from deep_financial.service import vector_store
 
 SUBSET_PATH = DATA_DIR / "subset.csv"
 REQUIRED_COLUMNS = ["sha1", "cur", "company_name", "major_industry"]
@@ -83,13 +85,15 @@ def unregister(sha1: str) -> list[str]:
         PARSED_DIR / f"{sha1}.docling.json",
         PAGES_DIR / f"{sha1}.json",
         CLEAN_DIR / f"{sha1}.json",
-        INDEX_DIR / f"{sha1}.faiss",
         INDEX_DIR / f"{sha1}.chunks.json",
     ]
     for path in candidates:
         if path.exists():
             path.unlink()
             deleted.append(path.name)
+    if vector_store.has_report(sha1):
+        vector_store.drop_report(sha1)
+        deleted.append(f"{sha1}: vectors in the vector database")
     fields, rows = read_subset()
     write_subset(fields, [r for r in rows if r["sha1"] != sha1])
     return deleted
@@ -102,14 +106,25 @@ class UpdateFailed(Exception):
     """A stage of the update exited with an error."""
 
 
-def refresh(on_stage: Callable[[str, dict], None] | None = None) -> list[dict]:
+def _run_in_process(function: Callable[[], object]) -> dict:
+    start = time.perf_counter()
+    function()
+    return {"stage": "ingest", "seconds": round(time.perf_counter() - start, 1), "returncode": 0}
+
+
+def refresh(
+    on_stage: Callable[[str, dict], None] | None = None,
+    ingest: Callable[[], object] | None = None,
+) -> list[dict]:
     """Run the stages that depend on the report files. Unchanged reports are skipped.
 
     `on_stage(stage, result)` is called after each stage, so a caller can show progress.
+    `ingest` replaces the ingest subprocess: a running API holds the Milvus Lite file, which no
+    second process can open, so it runs the ingest itself.
     """
     results = []
     for stage in REFRESH_STAGES:
-        result = run_stage(stage, [])
+        result = _run_in_process(ingest) if stage == "ingest" and ingest else run_stage(stage, [])
         results.append(result)
         if on_stage:
             on_stage(stage, result)

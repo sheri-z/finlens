@@ -40,6 +40,7 @@ from datetime import datetime
 
 from deep_financial.config import get_settings
 from deep_financial.core.telemetry import start_request
+from deep_financial.model.domain import LLM_WEIGHT
 from deep_financial.paths import DATA_DIR, RUNS_DIR
 from deep_financial.service import retrieval
 from deep_financial.service.answering import answer
@@ -231,7 +232,7 @@ def settings_snapshot() -> dict:
         "sample_chunks": retrieval.SAMPLE_CHUNKS,
         "top_pages": retrieval.TOP_PAGES,
         "rerank_batch": retrieval.RERANK_BATCH,
-        "llm_weight": retrieval.LLM_WEIGHT,
+        "llm_weight": LLM_WEIGHT,
         "hybrid_search": s.hybrid_search,
     }
 
