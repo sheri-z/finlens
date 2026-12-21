@@ -321,3 +321,16 @@ class AskResponse(BaseModel):
 class CompanyInfo(BaseModel):
     name: str
     sha1: str
+
+
+class ReloadResponse(BaseModel):
+    companies: int = Field(description="Companies in the knowledge base after the reload")
+
+
+class UpdateStatus(BaseModel):
+    state: Literal["idle", "running", "done", "failed"]
+    stage: str | None = Field(description="Stage that is running, or the last one that finished")
+    started_at: str | None
+    finished_at: str | None
+    error: str | None
+    companies: int | None = Field(description="Companies in the knowledge base after the update")

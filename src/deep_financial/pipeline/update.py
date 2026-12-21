@@ -23,6 +23,7 @@ import csv
 import hashlib
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from deep_financial.paths import CLEAN_DIR, DATA_DIR, INDEX_DIR, PAGES_DIR, PARSED_DIR, PDF_DIR
@@ -94,14 +95,31 @@ def unregister(sha1: str) -> list[str]:
     return deleted
 
 
-def refresh() -> None:
-    """Run the stages that depend on the report files. Unchanged reports are skipped."""
-    for stage in ["parse", "clean", "tag", "ingest"]:
-        print(f"-> {stage} ...", flush=True)
+REFRESH_STAGES = ["parse", "clean", "tag", "ingest"]
+
+
+class UpdateFailed(Exception):
+    """A stage of the update exited with an error."""
+
+
+def refresh(on_stage: Callable[[str, dict], None] | None = None) -> list[dict]:
+    """Run the stages that depend on the report files. Unchanged reports are skipped.
+
+    `on_stage(stage, result)` is called after each stage, so a caller can show progress.
+    """
+    results = []
+    for stage in REFRESH_STAGES:
         result = run_stage(stage, [])
-        print(f"   {stage}: {result['seconds']}s", flush=True)
+        results.append(result)
+        if on_stage:
+            on_stage(stage, result)
         if result["returncode"] != 0:
-            raise SystemExit(f"stage '{stage}' failed; see build.log in {DATA_DIR}")
+            raise UpdateFailed(f"stage '{stage}' failed; see build.log in {DATA_DIR}")
+    return results
+
+
+def show_progress(stage: str, result: dict) -> None:
+    print(f"-> {stage}: {result['seconds']}s", flush=True)
 
 
 def main() -> None:
@@ -115,6 +133,12 @@ def main() -> None:
     add.add_argument("--replaces", help="sha1 prefix of the report this one replaces")
     remove = commands.add_parser("remove", help="remove a report")
     remove.add_argument("sha1", help="sha1 prefix")
+    for command in (add, remove):
+        command.add_argument(
+            "--no-refresh",
+            action="store_true",
+            help="only register the change; a running API processes it on POST /reload?parse=true",
+        )
     args = parser.parse_args()
 
     if args.command == "add":
@@ -128,7 +152,14 @@ def main() -> None:
     else:
         sha1 = find_sha1(args.sha1)
         print(f"removed {sha1[:8]}: {', '.join(unregister(sha1))}")
-    refresh()
+    if args.no_refresh:
+        print("registered. Run POST /reload?parse=true on a running API,")
+        print("or run this command again without --no-refresh.")
+        return
+    try:
+        refresh(on_stage=show_progress)
+    except UpdateFailed as exc:
+        raise SystemExit(str(exc)) from None
     print("done. Call POST /reload on a running API, or restart it.")
 
 

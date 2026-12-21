@@ -46,7 +46,7 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 | 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
 | 7 | Logging | Done: JSON lines with levels and a request id, successes logged too, chunk ids for tracing back to the text. See [Logging](#logging) |
 | 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
-| 9 | How to update information | Done: `deep_financial.pipeline.update add/remove` changes one report in about 1.5 minutes, `POST /reload` makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
+| 9 | How to update information | Done: `deep_financial.pipeline.update add/remove` changes one report in about 1.5 minutes, `POST /reload` (or `?parse=true`, which also parses new reports in the background) makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
 Evaluation, in detail:
 
@@ -122,13 +122,14 @@ src/deep_financial/
   main.py          the FastAPI app: wires the routers, startup checks, error handler
   router/          HTTP only: parse the request, call a service, shape the response
     ask.py         POST /ask
-    system.py      GET /health, GET /companies, POST /reload
+    system.py      GET /health, GET /companies, POST /reload, GET /reload/status
     deps.py        API key check and request limits
   service/         the logic of answering a question
     routing.py     which company a question is about (regular expressions)
     retrieval.py   vector search, page expansion, LLM reranking
     answering.py   answer by type, check the cited pages, unit correction
     comparison.py  questions that compare several companies
+    knowledge_base.py   reload the knowledge base, update it in the background
     workflow.py    the LangGraph graph that connects the steps
     bm25.py        keyword search for the optional hybrid mode
     web_search_server.py   the MCP server for web search
@@ -502,7 +503,8 @@ API_PORT=8001 uv run python -m deep_financial.main   # if port 8000 is taken (th
 | GET | `/health` | no | Liveness check |
 | GET | `/companies` | yes | Companies in the knowledge base |
 | POST | `/ask` | yes | `{"question": "...", "kind": null}` -> answer, source, page references or URLs, workflow trace, `request_id`, `usage` (tokens by stage, cost, latency by stage) |
-| POST | `/reload` | yes | Load the knowledge base from disk again after `deep_financial.pipeline.update` |
+| POST | `/reload` | yes | Load the knowledge base from disk again. With `?parse=true`: parse, clean, tag and index the reports that are new or changed on disk in the background, then reload (returns 202) |
+| GET | `/reload/status` | yes | State of that background update: `idle`, `running`, `done` or `failed`, the stage, the error |
 | GET | `/docs` | no | Swagger UI to try the endpoints in the browser |
 
 ```bash
@@ -556,6 +558,15 @@ uv run python -m deep_financial.pipeline.update add new.pdf --name "Acme Corp." 
 uv run python -m deep_financial.pipeline.update remove 0279901b
 curl -X POST http://127.0.0.1:8000/reload -H "X-API-Key: $API_KEY"     # a running API loads the change
 ```
+The API can also do the parsing. Register the report on disk, then let the running service process it:
+```bash
+uv run python -m deep_financial.pipeline.update add report.pdf --name "Acme Corp." --currency USD --industry Technology --no-refresh
+curl -X POST "http://127.0.0.1:8000/reload?parse=true" -H "X-API-Key: $API_KEY"   # 202, runs in the background
+curl http://127.0.0.1:8000/reload/status -H "X-API-Key: $API_KEY"                  # running, then done
+```
+Tried on a copy of the 5-report knowledge base: the API listed 5 companies, the update took 80 s (parse 56 s, clean 7 s,
+tag 12 s, ingest 4 s), and it listed 6 companies afterwards without a restart. Parsing needs Docling, which the container
+image leaves out, so on Cloud Run `?parse=true` answers 501. Only one update runs at a time (a second one answers 409).
 `RAG_DATA_DIR` selects the knowledge base, as for the other commands. Measured on a copy of the 5-report knowledge base, adding a 6th report took 85 s (parse 72 s, clean 7 s, tag 2 s, ingest 4 s), and the other reports were skipped. Before `/reload` the API still listed 5 companies, after it 6, and a question about the new company was answered from its report. The full 100-report build took about 4 hours.
 
 Rerunning `clean`, `tag` or `ingest` alone also skips unchanged reports (`--force` redoes them). `tag` only asks the LLM about new or changed reports.

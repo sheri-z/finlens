@@ -67,3 +67,15 @@ class Comparison:
     direction: str  # "lowest" or "highest"
     metric: str  # for example "total assets"
     currency: str  # for example "EUR"
+
+
+@dataclass
+class UpdateJob:
+    """The state of the background update of the knowledge base (`POST /reload?parse=true`)."""
+
+    state: str = "idle"  # idle, running, done or failed
+    stage: str | None = None  # the stage that is running, or the last one that finished
+    started_at: str | None = None
+    finished_at: str | None = None
+    error: str | None = None
+    companies: int | None = None  # companies in the knowledge base after a successful update
