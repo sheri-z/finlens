@@ -17,7 +17,7 @@ knowledge base in 15.6 s (38,707 tokens, $0.0067), including the cold start.
 | Part | Size | Why |
 |---|---|---|
 | Python dependencies without Docling, torch and RAGAS | 145 MB (the full environment is 1.5 GB) | The API never imports them. Checked by blocking those packages and importing `finlens.main` |
-| Knowledge base: `indexes/`, `pages_clean/`, `metadata.json` | 445 MB for 100 reports | What retrieval reads at run time |
+| Knowledge base: `milvus.db/` (vectors), `indexes/*.chunks.json` (chunk text), `pages_clean/`, `metadata.json` | 463 MB for 100 reports | What retrieval reads at run time |
 | Not included: PDFs, `parsed/`, `pages/` | 1.3 GB | Only needed to build the knowledge base |
 
 The split uses dependency groups in `pyproject.toml`: `build` (Docling) and `eval` (RAGAS).
@@ -45,8 +45,10 @@ Facts below come from the providers' pages, read on the day this was written. Pr
 | Hugging Face Spaces | No | Docker and Gradio Spaces need a paid plan to create. Only static Spaces are free ([docs](https://huggingface.co/docs/hub/spaces-overview)) |
 | This computer plus a Cloudflare tunnel | Works today | See [public-link.md](public-link.md). Not a cloud deployment |
 
-Memory is not the constraint. The API process used about 70 MB after answering questions about
-two companies, because an index is only loaded when a question names its company.
+Memory: Milvus Lite itself takes about 550 MB. Measured on a copy of the packaged knowledge base, the process
+was at 570 to 700 MB whether 1 or all 100 reports had been searched, so the service is deployed with 2 GiB
+(`--memory 2Gi`). With FAISS it was 70 MB; this is the price of the vector database. A search in a loaded
+report takes about 2 ms, the first search of a report 10 to 30 ms, and `/ready` on a cold start 1.3 s.
 OpenAI usage (about $0.007 per question) costs more than the hosting.
 
 ### Cloud Run, what was done
@@ -64,7 +66,7 @@ OpenAI usage (about $0.007 per question) costs more than the hosting.
    gcloud run deploy finlens --source . --region asia-east1 \
      --set-secrets OPENAI_API_KEY=openai-key:latest,API_KEY=api-key:latest \
      --set-env-vars DAILY_REQUEST_LIMIT=100 \
-     --max-instances 1 --memory 1Gi --cpu 1 --timeout 150 --allow-unauthenticated
+     --max-instances 1 --memory 2Gi --cpu 1 --timeout 150 --allow-unauthenticated
    ```
    `--allow-unauthenticated` only means Google does not check the caller. The API still requires
    the `X-API-Key` header, and the daily cap is 100 requests.
