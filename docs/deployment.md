@@ -86,28 +86,39 @@ To remove everything: `gcloud run services delete finlens --region asia-east1`.
 
 ## Updating the knowledge base of a deployed service
 
-Locally, a report is added with `POST /reports` (an upload) and the service parses, indexes and reloads
-by itself. On Cloud Run as it is deployed now this does not work, for three reasons:
+`POST /reports` (upload a PDF) and `DELETE /reports/{sha1}` work on the deployed service too, with three
+parts beside the service:
 
-1. The image has no Docling (it would grow from 145 MB to several GB and need 4 to 8 GB of memory to parse),
-   so the endpoint answers 501.
-2. The data is inside the image. A report added while the service runs would be lost when the instance
-   restarts or a new one starts.
-3. Milvus Lite is a file that one process opens, so a second instance cannot share it.
-
-What works today: add the report on a computer with the full installation, run
-`python -m finlens.pipeline.update add ...`, then `scripts/package_kb.sh` and `gcloud run deploy` again.
-That is an update by deployment, not by API call.
-
-To update a deployed service by API call, three parts are needed (not built, a design):
-
-| Part | Choice | Why |
+| Part | What | Why |
 |---|---|---|
-| Vectors | Zilliz Cloud (hosted Milvus, set `MILVUS_URI` and `MILVUS_TOKEN`) | shared by every instance, survives restarts. No code change: `vector_store.py` already takes a URI |
-| Files (PDF, cleaned pages, chunks, metadata) | a Cloud Storage bucket | the service reads them from there instead of from the image |
-| Parsing | a Cloud Run Job built from an image with Docling, started by `POST /reports` | keeps the serving image small and the heavy work off the request path |
+| Zilliz Cloud, free plan | the vectors, in one collection `chunks` (`MILVUS_URI`, `MILVUS_TOKEN`) | the service and the job both reach it, and it survives restarts. The free plan allows 5 collections, so all reports share one, and a search filters on the report's sha1 |
+| A Cloud Storage bucket (`KB_BUCKET`) | `kb/` (routing list, cleaned pages, chunk texts), `uploads/` (PDFs waiting), `reports/` (PDFs done), `status.json` | a Cloud Run disk is erased on every restart |
+| A Cloud Run Job `finlens-update` | the image of `Dockerfile.job`: the full pipeline with Docling and CPU-only torch | parsing needs several GB of memory and Docling; the service image stays small |
 
-This needs a Zilliz account, a bucket and a second image, and about a day of work with tests.
+The flow:
+1. `POST /reports`: the service puts the PDF in `uploads/`, adds the report to `kb/subset.csv`, writes
+   `status.json` ("running") and starts an execution of the job through the Cloud Run API.
+2. The job copies `kb/` (with the upload times, so its stages skip the reports that did not change), parses,
+   cleans, tags and embeds the new report, stores the vectors in Zilliz, uploads the new files to `kb/` in an
+   order that keeps the skip rules right, moves the PDF to `reports/` and writes `status.json` ("done").
+3. `GET /reload/status`: the service reads `status.json`. When it sees a finished update it has not loaded
+   yet, it copies what changed in `kb/` and reloads. The next question can be about the new company.
+
+At startup the service also copies what changed in `kb/` (the image holds a copy of the files from the last
+deployment, so this is usually nothing).
+
+**Tested on this computer** with the same code, a folder as the bucket (`KB_BUCKET=file:///...`) and Milvus
+Lite: the 5-report knowledge base in the bucket, one new report queued, then `python -m
+finlens.pipeline.cloud_job`: parse 59 s, clean 8 s, tag 4 s (only the new report went to the LLM), ingest 6 s
+(492 vectors). The bucket then listed 6 companies, the PDF had moved to `reports/`, and `status.json` said
+"done". The service side of the flow (upload, status, reload, delete) is covered by tests with a folder bucket
+(`tests/test_bucket.py`).
+
+**Cost.** Zilliz Cloud free plan: $0 (5 GB, 5 collections). Cloud Storage: the free tier is only in the US
+regions, the bucket is in `asia-east1` next to the service; 300 MB there is under $0.01 a month. Cloud Build
+on its default machine is in the free tier (2,500 minutes a month). The job image is larger than the free
+0.5 GB of Artifact Registry, so it costs some cents a month. A job run uses 4 vCPU and 8 GiB for a few
+minutes, inside the Cloud Run free tier; OpenAI pays for tagging and embedding one report, about $0.002.
 
 ## Limits to know
 
