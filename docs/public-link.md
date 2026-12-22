@@ -19,7 +19,7 @@ tunnel restarts. Quick tunnels need no Cloudflare account and are meant for test
 Requires git, [uv](https://docs.astral.sh/uv/) and about 3 GB of disk space (Docling and its models).
 
 ```bash
-git clone git@github.com:sheri-z/rag-demo.git   # the repository keeps this name until it is renamed on GitHub
+git clone git@github.com:sheri-z/finlens.git
 cd finlens
 uv sync
 cp .env.example .env
