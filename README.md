@@ -45,7 +45,7 @@ Documents: [parsing and chunking](docs/parsing-and-chunking.md),
 | 5 | Hybrid retrieval | Done, off by default (`HYBRID_SEARCH=true` or `--hybrid`): BM25 + vector merged with RRF. It did not improve the score, see [docs/hybrid-retrieval-experiment.md](docs/hybrid-retrieval-experiment.md) |
 | 6 | Evaluation | Done, see below. What to improve: [docs/improvements.md](docs/improvements.md) |
 | 7 | Logging | Done: JSON lines with levels and a request id, successes logged too, chunk ids for tracing back to the text. See [Logging](#logging) |
-| 8 | Deployment (cloud) | Done: Google Cloud Run, built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
+| 8 | Deployment (cloud) | Done: Google Cloud Run (service `finlens`, Milvus Lite in the image, `/ready` checks the vector database), built from the `Dockerfile` by Cloud Build, keys in Secret Manager, $10 monthly spend cap, `X-API-Key` required. See [docs/deployment.md](docs/deployment.md) |
 | 9 | How to update information | Done: `finlens.pipeline.update add/remove` changes one report in about 1.5 minutes, `POST /reload` (or `?parse=true`, which also parses new reports in the background) makes a running API use it. See [Updating the knowledge base](#updating-the-knowledge-base) |
 
 Evaluation, in detail:

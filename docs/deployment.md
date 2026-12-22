@@ -8,9 +8,18 @@ URL are not published here; `gcloud run deploy` prints the URL. The image was bu
 `Dockerfile`, so Docker is not needed on this computer. The service needs the `X-API-Key` header
 for everything except `/health`.
 
-Checked on the deployed service: `/health` returns 200, `/companies` returns 401 without the key
-and 200 with it (100 companies), and a question about Ritchie Bros. was answered from the
-knowledge base in 15.6 s (38,707 tokens, $0.0067), including the cold start.
+Checked on the deployed service `finlens` (Milvus Lite inside the image, 2 GiB): `/health` and `/ready`
+return 200 (100 companies, 100 reports in the vector database), `/companies` returns 401 without the key or
+with a wrong one and 200 with it, `POST /reload?parse=true` returns 501 (no Docling in the image), and
+the RWE total assets question was answered from page 61 in 15.6 s (35,035 tokens, $0.0062), cold start
+included. The log lines of that request reach Cloud Logging with their level (`severity`).
+
+A mistake found on the first deployment: `.gcloudignore` follows gitignore rules, so its line `data`
+also dropped every folder named `data` inside `milvus.db`, where Milvus keeps the vectors. The service
+started and `/ready` passed, but every search returned nothing. The patterns now start with `/`, and
+`/ready` runs a real search, so it fails with 503 when the vectors are missing.
+
+The service that ran the older code (`rag-demo`) was deleted after this one was checked.
 
 ## What the image contains
 
