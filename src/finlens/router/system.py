@@ -29,13 +29,16 @@ def ready() -> dict:
     """
     try:
         known = companies()
-        vector_store.warm(known[0].sha1)
+        hits = vector_store.warm(known[0].sha1)
         stored = vector_store.stored_reports()
     except Exception as exc:
         log_event(logger, logging.ERROR, "ready.failed", error=f"{type(exc).__name__}: {exc}")
         raise HTTPException(503, "the knowledge base is not ready") from None
     if not stored:
         raise HTTPException(503, "the vector database has no reports")
+    if hits == 0:
+        log_event(logger, logging.CRITICAL, "ready.failed", error="a search returned nothing")
+        raise HTTPException(503, "the vector database returns no results")
     return {"status": "ok", "companies": len(known), "vector_reports": len(stored)}
 
 

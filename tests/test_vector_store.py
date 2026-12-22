@@ -66,3 +66,8 @@ def test_threads_that_start_together_share_one_connection(vector_db):
     with ThreadPoolExecutor(max_workers=8) as pool:
         clients = list(pool.map(lambda _: vector_store.client(), range(8)))
     assert all(c is clients[0] for c in clients)
+
+
+def test_warm_searches_for_real(vector_db):
+    vector_store.store_report(SHA1, unit_vectors(5, seed=6), [1] * 5)
+    assert vector_store.warm(SHA1) == 3

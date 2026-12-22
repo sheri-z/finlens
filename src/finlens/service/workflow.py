@@ -159,7 +159,9 @@ def route_node(state: State) -> State:
 
 async def retrieve_node(state: State) -> State:
     pages = await asyncio.to_thread(retrieve, state["question"])
-    best = max((p.llm_score or 0.0) for p in pages)
+    if not pages:  # the vector database returned nothing: a data problem, not a missing answer
+        log_event(logger, logging.ERROR, "retrieve.empty", company=state.get("company"))
+    best = max(((p.llm_score or 0.0) for p in pages), default=0.0)
     update: State = {
         "pages": pages,
         "trace": _trace(state, f"retrieve: {len(pages)} pages, best relevance {best:.1f}"),

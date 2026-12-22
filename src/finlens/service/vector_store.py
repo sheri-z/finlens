@@ -85,9 +85,19 @@ def _load(sha1: str) -> None:
         _loaded.add(name)
 
 
-def warm(sha1: str) -> None:
-    """Open one report now, so a problem with the database shows here and not in a question."""
+def warm(sha1: str) -> int:
+    """Search one report with one of its own vectors. Returns the hits (0 means the data is broken).
+
+    A collection can exist while its data files are missing (this happened when a deployment left
+    them out), so opening it is not enough: only a search shows that the vectors are there.
+    """
     _load(sha1)
+    first = client().query(
+        collection_name(sha1), filter="id >= 0", limit=1, output_fields=["vector"]
+    )
+    if not first:
+        return 0
+    return len(search(sha1, np.array(first[0]["vector"], dtype="float32"), 3))
 
 
 def has_report(sha1: str, chunks: int | None = None) -> bool:
