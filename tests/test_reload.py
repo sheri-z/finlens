@@ -99,7 +99,9 @@ def test_ready_checks_the_company_list_and_the_vector_database(client, vector_db
     import numpy as np
 
     for sha1 in ("aa" * 20, "bb" * 20, "cc" * 20):  # the reports of the routing_metadata fixture
-        vector_store.store_report(sha1, np.eye(3, dtype="float32"), [1, 1, 2])
+        vector_store.store_report(
+            sha1, np.eye(3, vector_store.DIMENSION, dtype="float32"), [1, 1, 2]
+        )
     response = client.get("/ready")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "companies": 3, "vector_reports": 3}

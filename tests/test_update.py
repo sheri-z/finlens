@@ -40,6 +40,7 @@ def kb(tmp_path, monkeypatch, vector_db):
     monkeypatch.setattr(update, "CLEAN_DIR", dirs["clean"])
     monkeypatch.setattr(update, "INDEX_DIR", dirs["index"])
     monkeypatch.setattr(update, "SUBSET_PATH", tmp_path / "subset.csv")
+    monkeypatch.setattr(update, "METADATA_PATH", tmp_path / "metadata.json")
     return dirs
 
 
@@ -68,7 +69,7 @@ def test_unregister_deletes_files_and_the_row(kb, tmp_path):
     sha1 = update.register(pdf, "Acme Corp.", "USD", "Technology")
     (kb["clean"] / f"{sha1}.json").write_text("{}")
     (kb["index"] / f"{sha1}.chunks.json").write_text("[]")
-    vectors = np.eye(4, dtype="float32")
+    vectors = np.eye(4, vector_store.DIMENSION, dtype="float32")
     vector_store.store_report(sha1, vectors, [1, 1, 2, 2])
     deleted = update.unregister(sha1)
     assert set(deleted) == {
@@ -91,3 +92,18 @@ def test_find_sha1_needs_exactly_one_match(kb, tmp_path):
     assert update.find_sha1(first[:10]) == first
     with pytest.raises(update.ReportNotFound):
         update.find_sha1("zzzz")
+
+
+def test_unregister_takes_the_report_out_of_the_routing_list(kb, tmp_path):
+    import json
+
+    pdf = tmp_path / "report.pdf"
+    pdf.write_bytes(b"routed report")
+    sha1 = update.register(pdf, "Acme Corp.", "USD", "Technology")
+    other = {"sha1": "ee" * 20, "routing_names": ["Other"]}
+    (tmp_path / "metadata.json").write_text(
+        json.dumps([{"sha1": sha1, "routing_names": ["Acme"]}, other])
+    )
+    deleted = update.unregister(sha1)
+    assert f"{sha1}: entry in metadata.json" in deleted
+    assert json.loads((tmp_path / "metadata.json").read_text()) == [other]

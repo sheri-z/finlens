@@ -24,6 +24,12 @@ def main() -> None:
     rng = np.random.default_rng(0)
     paths = sorted(INDEX_DIR.glob("*.faiss"))
     print(f"{len(paths)} FAISS indexes in {INDEX_DIR}")
+    milvus = vector_store.client()
+    old = [n for n in milvus.list_collections() if n.startswith("report_")]
+    for name in old:  # the earlier layout: one collection per report
+        milvus.drop_collection(name)
+    if old:
+        print(f"dropped {len(old)} collections of the earlier one-collection-per-report layout")
     start = time.perf_counter()
     worst_score_gap, mismatches, checked = 0.0, 0, 0
     for number, path in enumerate(paths, 1):

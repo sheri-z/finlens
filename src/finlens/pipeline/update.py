@@ -21,13 +21,22 @@ the update. Use RAG_DATA_DIR to pick the knowledge base, as for the other comman
 import argparse
 import csv
 import hashlib
+import json
 import shutil
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 
-from finlens.paths import CLEAN_DIR, DATA_DIR, INDEX_DIR, PAGES_DIR, PARSED_DIR, PDF_DIR
+from finlens.paths import (
+    CLEAN_DIR,
+    DATA_DIR,
+    INDEX_DIR,
+    METADATA_PATH,
+    PAGES_DIR,
+    PARSED_DIR,
+    PDF_DIR,
+)
 from finlens.pipeline.build import run_stage
 from finlens.service import vector_store
 
@@ -100,6 +109,12 @@ def unregister(sha1: str) -> list[str]:
         deleted.append(f"{sha1}: vectors in the vector database")
     fields, rows = read_subset()
     write_subset(fields, [r for r in rows if r["sha1"] != sha1])
+    if METADATA_PATH.exists():  # the routing list, so questions stop going to the removed report
+        docs = json.loads(METADATA_PATH.read_text())
+        kept = [d for d in docs if d["sha1"] != sha1]
+        if len(kept) != len(docs):
+            METADATA_PATH.write_text(json.dumps(kept, indent=2, ensure_ascii=False))
+            deleted.append(f"{sha1}: entry in metadata.json")
     return deleted
 
 

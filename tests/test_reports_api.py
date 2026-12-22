@@ -23,6 +23,7 @@ def client(routing_metadata, vector_db, tmp_path, monkeypatch):
         folder.mkdir()
         monkeypatch.setattr(update, name, folder)
     monkeypatch.setattr(update, "SUBSET_PATH", tmp_path / "subset.csv")
+    monkeypatch.setattr(update, "METADATA_PATH", tmp_path / "metadata.json")
     monkeypatch.setattr(knowledge_base, "DATA_DIR", tmp_path)
     monkeypatch.setattr(deps, "limiter", deps.Limiter())  # every test starts with a fresh count
     monkeypatch.setattr(knowledge_base, "parsing_available", lambda: True)

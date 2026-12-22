@@ -5,7 +5,7 @@ from finlens.service import vector_store
 SHA1 = "ab" * 20
 
 
-def unit_vectors(n: int, dim: int = 16, seed: int = 0) -> np.ndarray:
+def unit_vectors(n: int, dim: int = vector_store.DIMENSION, seed: int = 0) -> np.ndarray:
     vectors = np.random.default_rng(seed).normal(size=(n, dim)).astype("float32")
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
@@ -71,3 +71,23 @@ def test_threads_that_start_together_share_one_connection(vector_db):
 def test_warm_searches_for_real(vector_db):
     vector_store.store_report(SHA1, unit_vectors(5, seed=6), [1] * 5)
     assert vector_store.warm(SHA1) == 3
+
+
+def test_a_search_stays_inside_one_report(vector_db):
+    vectors = unit_vectors(10, seed=7)
+    other = "cd" * 20
+    vector_store.store_report(SHA1, vectors[:5], [1] * 5)
+    vector_store.store_report(other, vectors[5:], [2] * 5)
+    hits = vector_store.search(SHA1, vectors[7], k=10)  # closest to a chunk of the other report
+    assert len(hits) == 5
+    assert all(h.page == 1 for h in hits)
+    assert vector_store.stored_reports() == sorted([SHA1, other])
+    vector_store.drop_report(other)
+    assert vector_store.stored_reports() == [SHA1]
+
+
+def test_only_a_sha1_is_accepted_in_a_filter(vector_db):
+    import pytest
+
+    with pytest.raises(ValueError):
+        vector_store.count('x" or sha1 != "')
