@@ -36,6 +36,7 @@ def test_a_line_has_level_event_and_fields(lines):
     log_event(logger, logging.INFO, "route.ok", company="AA Limited")
     line = read()[0]
     assert line["level"] == "INFO"
+    assert line["severity"] == "INFO"
     assert line["event"] == "route.ok"
     assert line["company"] == "AA Limited"
     assert line["logger"] == "test_capture"

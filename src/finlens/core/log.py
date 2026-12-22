@@ -10,7 +10,8 @@ Levels and what they mean in this project:
     CRITICAL  the service cannot work: no API key, no knowledge base, OpenAI refuses the key
               or has no credit left. Every request will fail until someone acts
 
-Every line has `time`, `level`, `logger`, `event` and, inside a request, `request_id`.
+Every line has `time`, `level` (also as `severity`, for Cloud Logging), `logger`, `event` and,
+inside a request, `request_id`.
 Other fields depend on the event. The question text is never logged unless LOG_QUESTIONS is on.
 Never put a secret in a field.
 
@@ -46,6 +47,7 @@ class JsonFormatter(logging.Formatter):
         line = {
             "time": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
             "level": record.levelname,
+            "severity": record.levelname,  # the field Google Cloud Logging reads the level from
             "logger": record.name.removeprefix(ROOT_LOGGER + "."),
             "event": record.getMessage(),
         }
