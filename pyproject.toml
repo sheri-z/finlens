@@ -18,6 +18,9 @@ dependencies = [
     "pymilvus[milvus_lite]>=2.6",
     "openai>=3.52.0",
     "python-multipart>=0.0.9",
+    "google-cloud-storage>=2.18",
+    "google-auth>=2.30",
+    "requests>=2.32",
     "pydantic-settings>=2.16.3",
     "tiktoken>=0.14.0",
     "uvicorn>=0.54.0",
@@ -47,6 +50,9 @@ dev = [
 ]
 build = [
     "docling>=2.150.1",
+    # listed so that [tool.uv.sources] below applies to them (it does not reach indirect dependencies)
+    "torch>=2.6",
+    "torchvision>=0.21",
 ]
 eval = [
     "ragas>=0.4.4",
@@ -54,3 +60,14 @@ eval = [
 
 [tool.uv]
 default-groups = ["dev", "build", "eval"]  # local work keeps everything
+
+# On Linux (the update job image) torch comes from the CPU-only index: the default wheel pulls in
+# several GB of CUDA libraries that a job without a GPU never uses.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,0 +1,16 @@
+# Upload for the job image build: the code only, no knowledge base (the job reads it from the bucket).
+/.git
+/.venv
+/.env
+/.pytest_cache
+/.ruff_cache
+__pycache__
+/data
+/pdfs
+/logs
+/scratch
+/rag_evaluation
+/docs
+/postman
+/tests
+/deploy

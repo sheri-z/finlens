@@ -1,0 +1,10 @@
+# Build the update job image (Dockerfile.job) and push it to Artifact Registry.
+#   gcloud builds submit --config cloudbuild.job.yaml --ignore-file .gcloudignore.job \
+#     --substitutions _IMAGE=asia-east1-docker.pkg.dev/PROJECT/cloud-run-source-deploy/finlens-update
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.job", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"
+# The default machine (e2-standard-2) is the one in the Cloud Build free tier (2,500 minutes a month).
+timeout: 3600s

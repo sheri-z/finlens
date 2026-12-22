@@ -28,8 +28,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from finlens.config import get_settings
+from finlens.core import bucket
 from finlens.core.log import configure_logging, log_event
 from finlens.router import ask, reports, system
+from finlens.service import knowledge_base
 from finlens.service.routing import companies
 
 logger = logging.getLogger("finlens.main")
@@ -42,6 +44,8 @@ async def lifespan(app: FastAPI):
         log_event(logger, logging.CRITICAL, "startup.failed", reason="API_KEY is not set")
         raise RuntimeError("set API_KEY in .env before starting the API")
     try:
+        if bucket.configured():  # deployed: the files are in the bucket
+            knowledge_base.sync_from_bucket()
         count = len(companies())  # a missing metadata.json fails here, not in the first request
     except (SystemExit, Exception) as exc:
         log_event(

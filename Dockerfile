@@ -1,6 +1,9 @@
 # Serving image: the API and the knowledge base, without Docling, torch or RAGAS.
 # Build the knowledge base first, then package it:
-#   scripts/package_kb.sh
+#   scripts/package_kb.sh                 # with the Milvus Lite file, for a service on its own
+#   VECTORS=no scripts/package_kb.sh      # deployed with Zilliz Cloud and a bucket (KB_BUCKET):
+#                                         # the image holds a copy of the files, and the service
+#                                         # downloads only what changed in the bucket at startup
 #   docker build -t finlens .
 #   docker run --rm -p 8000:8000 --env-file .env finlens
 # .env must hold OPENAI_API_KEY and API_KEY. The image does not contain them.
@@ -29,7 +32,8 @@ RUN uv sync --frozen --no-default-groups --no-editable
 # tiktoken downloads its vocabulary on first use. Fetch it now, not when the first request arrives.
 RUN /app/.venv/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"
 
-# Milvus Lite writes next to its data (a lock file, its own logs), so the service user must own it.
+# The service writes into its data directory: Milvus Lite (a lock file, its logs), and the files
+# it copies from the bucket. So the service user must own it.
 RUN useradd --create-home app && mkdir /app/logs && chown app /app/logs
 COPY --chown=app:app deploy/kb /app/data/kb
 USER app
