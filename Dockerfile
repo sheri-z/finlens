@@ -6,7 +6,10 @@
 #                                         # downloads only what changed in the bucket at startup
 #   docker build -t finlens .
 #   docker run --rm -p 8000:8000 --env-file .env finlens
-# .env must hold OPENAI_API_KEY and API_KEY. The image does not contain them.
+# .env must hold OPENAI_API_KEY and API_KEY. The image does not contain them. An image packaged
+# with VECTORS=no also needs MILVUS_URI and MILVUS_TOKEN (Zilliz Cloud); with KB_BUCKET set, it
+# needs Google credentials that can read the bucket and start the update job (on Cloud Run: the
+# service account). The web page (/) and the Swagger UI (/docs) come with the code in src/.
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.5 /uv /usr/local/bin/uv
