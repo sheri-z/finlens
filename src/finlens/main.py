@@ -1,6 +1,7 @@
 """HTTP API of FinLens: the FastAPI application.
 
 Endpoints (see `router/`):
+    GET  /            a small web page for asking questions and adding reports (static/index.html)
     GET  /health      liveness check, no key needed
     GET  /companies   companies in the knowledge base
     POST /reload      load the knowledge base again after an update
@@ -22,10 +23,11 @@ Usage:
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from finlens.config import get_settings
 from finlens.core import bucket
@@ -35,6 +37,7 @@ from finlens.service import knowledge_base
 from finlens.service.routing import companies
 
 logger = logging.getLogger("finlens.main")
+PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 @asynccontextmanager
@@ -65,6 +68,12 @@ app = FastAPI(
 app.include_router(system.router)
 app.include_router(ask.router)
 app.include_router(reports.router)
+
+
+@app.get("/", include_in_schema=False)
+def page() -> FileResponse:
+    """The web page. It holds no key: the visitor types it, and the browser keeps it."""
+    return FileResponse(PAGE)
 
 
 @app.exception_handler(Exception)

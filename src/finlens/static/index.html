@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinLens</title>
+<style>
+  :root { --fg: #1d2330; --muted: #6b7280; --line: #e5e7eb; --accent: #2563eb; --bg: #f7f8fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { margin: 0; font-size: 26px; }
+  .sub { color: var(--muted); margin: 4px 0 24px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: flex; gap: 10px; align-items: end; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .row > button, .row > .narrow { flex: 0 0 auto; }
+  button { padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button.plain { background: none; color: var(--accent); padding: 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  .answer { font-size: 22px; font-weight: 600; word-break: break-word; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: 12px; margin-right: 6px; }
+  .error { color: #b91c1c; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FinLens</h1>
+  <p class="sub">Questions about 100 annual reports. Answers cite the report pages they come from.</p>
+
+  <div class="card" id="key-card">
+    <label for="key">API key (kept in this browser only)</label>
+    <div class="row" style="margin-top:0">
+      <input id="key" type="password" autocomplete="off">
+      <button id="save-key">Save</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="question">Question</label>
+    <textarea id="question" placeholder="What was the total revenue of Weis Markets, Inc. according to its annual report?"></textarea>
+    <div class="row">
+      <div>
+        <label for="company">Insert a company name</label>
+        <input id="company" list="companies" placeholder="Type to search">
+        <datalist id="companies"></datalist>
+      </div>
+      <div class="narrow">
+        <label for="kind">Answer type</label>
+        <select id="kind">
+          <option value="">Detect</option>
+          <option value="number">Number</option>
+          <option value="boolean">Yes / no</option>
+          <option value="name">Name</option>
+          <option value="names">List of names</option>
+        </select>
+      </div>
+      <button id="ask">Ask</button>
+    </div>
+    <p class="meta">An answer takes 15 to 25 seconds.</p>
+  </div>
+
+  <div class="card hidden" id="result"></div>
+
+  <details class="card">
+    <summary>Add a report</summary>
+    <div class="row">
+      <div><label for="file">PDF</label><input id="file" type="file" accept="application/pdf"></div>
+    </div>
+    <div class="row">
+      <div><label for="name">Company name</label><input id="name" placeholder="Weis Markets, Inc."></div>
+      <div class="narrow" style="width:90px"><label for="currency">Currency</label><input id="currency" maxlength="3" placeholder="USD"></div>
+    </div>
+    <div class="row">
+      <div><label for="industry">Industry</label><select id="industry"></select></div>
+      <button id="upload">Upload</button>
+    </div>
+    <p class="meta" id="upload-status">Processing takes about 6 minutes. Questions keep working meanwhile.</p>
+  </details>
+
+  <p class="meta"><a href="docs">API documentation</a> · <a href="https://github.com/sheri-z/finlens">Source</a></p>
+</main>
+
+<script>
+const INDUSTRIES = ["Technology", "Financial Services", "Healthcare", "Automotive", "Retail",
+  "Energy and Utilities", "Hospitality", "Telecommunications", "Media & Entertainment",
+  "Pharmaceuticals", "Aerospace & Defense", "Transport & Logistics", "Food & Beverage"];
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;  // textContent: never HTML from the server
+  if (cls) node.className = cls;
+  return node;
+}
+
+function key() { return localStorage.getItem("finlens-key") || ""; }
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...(options.headers || {}), "X-API-Key": key() } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || body);
+    throw new Error(response.status === 401 ? "The API key is missing or wrong." : `${response.status}: ${detail}`);
+  }
+  return body;
+}
+
+function showKeyCard(show) { $("key-card").classList.toggle("hidden", !show); }
+
+async function loadCompanies() {
+  try {
+    const list = await api("companies");
+    $("companies").replaceChildren(...list.map((c) => { const o = el("option"); o.value = c.name; return o; }));
+    showKeyCard(false);
+  } catch (error) {
+    showKeyCard(true);
+  }
+}
+
+function formatAnswer(answer) {
+  if (typeof answer === "number") return answer.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (typeof answer === "boolean") return answer ? "Yes" : "No";
+  if (Array.isArray(answer)) return answer.length ? answer.join(", ") : "N/A";
+  return String(answer);
+}
+
+function showResult(data) {
+  const box = $("result");
+  box.replaceChildren();
+  box.append(el("div", formatAnswer(data.answer), "answer"));
+  const meta = el("div", "", "meta");
+  meta.append(el("span", data.source === "web" ? "Web search" : "Annual report", "tag"));
+  const cost = data.usage && data.usage.cost_usd != null ? ` · $${data.usage.cost_usd.toFixed(4)}` : "";
+  meta.append(document.createTextNode(`${data.seconds.toFixed(1)} s${cost}`));
+  box.append(meta);
+  if (data.reasoning_summary) box.append(el("p", data.reasoning_summary));
+  if (data.references.length) {
+    box.append(el("label", "Sources"));
+    const list = el("ul");
+    data.references.forEach((r) => list.append(el("li", `${r.company}, page ${r.page}`)));
+    box.append(list);
+  }
+  if (data.web_sources.length) {
+    box.append(el("label", "Web sources"));
+    const list = el("ul");
+    data.web_sources.forEach((s) => {
+      const item = el("li"); const link = el("a", s.title || s.url);
+      if (/^https?:\/\//.test(s.url)) link.href = s.url;
+      link.target = "_blank"; link.rel = "noopener"; item.append(link); list.append(item);
+    });
+    box.append(list);
+  }
+  if (data.fallback_reason) box.append(el("p", `Why the web: ${data.fallback_reason}`, "meta"));
+  box.classList.remove("hidden");
+}
+
+function showError(message) {
+  const box = $("result");
+  box.replaceChildren(el("p", message, "error"));
+  box.classList.remove("hidden");
+}
+
+$("save-key").onclick = () => { localStorage.setItem("finlens-key", $("key").value.trim()); loadCompanies(); };
+
+$("company").onchange = () => {
+  const name = $("company").value.trim();
+  if (!name) return;
+  const q = $("question");
+  q.value = q.value ? `${q.value.trimEnd()} ${name}` : name;
+  $("company").value = "";
+  q.focus();
+};
+
+$("ask").onclick = async () => {
+  const question = $("question").value.trim();
+  if (question.length < 3) { showError("Write a question first."); return; }
+  const button = $("ask");
+  button.disabled = true; button.textContent = "Thinking…";
+  try {
+    const body = { question };
+    if ($("kind").value) body.kind = $("kind").value;
+    showResult(await api("ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  } catch (error) {
+    showError(error.message);
+    if (error.message.startsWith("The API key")) showKeyCard(true);
+  } finally {
+    button.disabled = false; button.textContent = "Ask";
+  }
+};
+
+$("industry").replaceChildren(...INDUSTRIES.map((name) => el("option", name)));
+
+async function followUpdate() {
+  const status = $("upload-status");
+  for (;;) {
+    let s;
+    try { s = await api("reload/status"); } catch (error) { status.textContent = error.message; return; }
+    if (s.state === "done") { status.textContent = `Done. The knowledge base has ${s.companies} companies.`; loadCompanies(); return; }
+    if (s.state === "failed") { status.textContent = `Failed: ${s.error}`; status.className = "meta error"; return; }
+    status.textContent = `Processing (last step: ${s.stage || "queued"}). Started ${new Date(s.started_at).toLocaleTimeString()}.`;
+    await new Promise((resolve) => setTimeout(resolve, 15000));
+  }
+}
+
+$("upload").onclick = async () => {
+  const status = $("upload-status");
+  status.className = "meta";
+  const file = $("file").files[0];
+  if (!file || !$("name").value.trim() || !/^[A-Za-z]{3}$/.test($("currency").value.trim())) {
+    status.textContent = "Choose a PDF, and fill in the company name and a 3-letter currency.";
+    status.className = "meta error";
+    return;
+  }
+  const form = new FormData();
+  form.append("file", file);
+  form.append("name", $("name").value.trim());
+  form.append("currency", $("currency").value.trim().toUpperCase());
+  form.append("industry", $("industry").value);
+  $("upload").disabled = true;
+  status.textContent = "Uploading…";
+  try {
+    await api("reports", { method: "POST", body: form });
+    await followUpdate();
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = "meta error";
+  } finally {
+    $("upload").disabled = false;
+  }
+};
+
+loadCompanies();
+</script>
+</body>
+</html>

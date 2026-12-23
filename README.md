@@ -130,7 +130,8 @@ src/finlens/
   prompts.py       prompt texts only
   config.py        settings from .env and environment variables
   paths.py         where the data lives (RAG_DATA_DIR)
-  main.py          the FastAPI app: wires the routers, startup checks, error handler
+  main.py          the FastAPI app: wires the routers, startup checks, error handler, the web page
+  static/          index.html, the web page at /
   router/          HTTP only: parse the request, call a service, shape the response
     ask.py         POST /ask
     system.py      GET /health, GET /ready, GET /companies, POST /reload, GET /reload/status
@@ -522,6 +523,7 @@ API_PORT=8001 uv run python -m finlens.main   # if port 8000 is taken (then use 
 | DELETE | `/reports/{sha1}` | yes | Remove a report and its vectors |
 | GET | `/reload/status` | yes | State of that background update: `idle`, `running`, `done` or `failed`, the stage, the error |
 | GET | `/docs` | no | Swagger UI to try the endpoints in the browser |
+| GET | `/` | no | A web page: ask a question (answer, sources, cost) and add a report. The visitor types the API key, which stays in the browser (`src/finlens/static/index.html`, no build step) |
 
 ```bash
 curl -X POST http://127.0.0.1:8000/ask \
