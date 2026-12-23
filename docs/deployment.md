@@ -114,6 +114,41 @@ finlens.pipeline.cloud_job`: parse 59 s, clean 8 s, tag 4 s (only the new report
 "done". The service side of the flow (upload, status, reload, delete) is covered by tests with a folder bucket
 (`tests/test_bucket.py`).
 
+**Set up on Google Cloud** (project `sunny-inn-474303-g3`, `asia-east1`; Zilliz cluster in AWS eu-central-1,
+about 250 ms per search):
+```bash
+# the Zilliz endpoint and "user:password" as secrets
+gcloud secrets create milvus-uri  --data-file uri.txt
+gcloud secrets create milvus-token --data-file token.txt   # + secretAccessor for the compute service account
+# the bucket, filled in the order of UPLOAD_ORDER (pages_clean, indexes, subset.csv, metadata.json)
+gcloud storage buckets create gs://finlens-kb-931993566627 --location asia-east1 \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage cp data/erc2_full/pages_clean/*.json gs://finlens-kb-931993566627/kb/pages_clean/
+gcloud storage cp data/erc2_full/indexes/*.chunks.json gs://finlens-kb-931993566627/kb/indexes/
+gcloud storage cp data/erc2_full/subset.csv data/erc2_full/metadata.json gs://finlens-kb-931993566627/kb/
+# the compute service account: roles/storage.objectAdmin on the bucket, roles/run.developer (to start the job)
+# the job image (5.5 min on the default Cloud Build machine) and the job
+gcloud builds submit --config cloudbuild.job.yaml --ignore-file .gcloudignore.job \
+  --substitutions _IMAGE=asia-east1-docker.pkg.dev/sunny-inn-474303-g3/cloud-run-source-deploy/finlens-update
+gcloud run jobs create finlens-update --image asia-east1-docker.pkg.dev/sunny-inn-474303-g3/cloud-run-source-deploy/finlens-update \
+  --region asia-east1 --memory 8Gi --cpu 4 --task-timeout 3600 --max-retries 0 \
+  --set-secrets OPENAI_API_KEY=openai-key:latest,MILVUS_URI=milvus-uri:latest,MILVUS_TOKEN=milvus-token:latest \
+  --set-env-vars KB_BUCKET=gs://finlens-kb-931993566627
+# the service, without the Milvus Lite file
+VECTORS=no scripts/package_kb.sh
+gcloud run deploy finlens --source . --region asia-east1 \
+  --set-secrets OPENAI_API_KEY=openai-key:latest,API_KEY=api-key:latest,MILVUS_URI=milvus-uri:latest,MILVUS_TOKEN=milvus-token:latest \
+  --set-env-vars DAILY_REQUEST_LIMIT=100,KB_BUCKET=gs://finlens-kb-931993566627,GCP_PROJECT=sunny-inn-474303-g3 \
+  --max-instances 1 --memory 2Gi --cpu 1 --timeout 150 --allow-unauthenticated
+```
+
+**Tested on Cloud Run** (revision `finlens-00004-x4d`, 2026-12-23): `/ready` listed 100 companies and 100
+reports in Zilliz; a Weis Markets revenue question answered 4,695,943,000 from page 25 ($0.006). Then
+`DELETE /reports/31a60b93` (99 companies) and `POST /reports` with the same PDF (534 KB). The execution
+started about 2 minutes after the upload (job start and image pull), then: copy of `kb/` and parse 159 s,
+clean 5 s, tag 3 s, ingest 36 s. Status "done" 6 minutes after the upload; `/ready` showed 100/100 again and the
+same question gave the same answer. While a stage runs, `/reload/status` shows the last finished stage.
+
 **Cost.** Zilliz Cloud free plan: $0 (5 GB, 5 collections). Cloud Storage: the free tier is only in the US
 regions, the bucket is in `asia-east1` next to the service; 300 MB there is under $0.01 a month. Cloud Build
 on its default machine is in the free tier (2,500 minutes a month). The job image is larger than the free
@@ -130,8 +165,9 @@ minutes, inside the Cloud Run free tier; OpenAI pays for tagging and embedding o
   unless it listens on the loopback address (a change made together with this setup).
 - A cold start loads Python and the libraries, which takes a few seconds. The first question
   about a company also loads its index.
-- Updating the knowledge base means rebuilding the image with a new `deploy/kb`. `POST /reload`
-  is for a server that has the files on its own disk.
+- Without `KB_BUCKET` (Milvus Lite in the image), updating the knowledge base means rebuilding the
+  image with a new `deploy/kb`. With it, use `POST /reports` (see above).
+- One update at a time: a second `POST /reports` while the job runs gets 409.
 
 ## What was tested
 
