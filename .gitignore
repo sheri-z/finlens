@@ -30,3 +30,5 @@ logs/
 
 # Packaged knowledge base for the Docker image (scripts/package_kb.sh)
 deploy/kb/
+# Zilliz Cloud credentials for the deployed service (never committed)
+.env.cloud.json
